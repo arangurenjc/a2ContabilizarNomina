@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Sistemas</h1>
+<ul>
+  {% for sistema in sistemas %}
+    <li>{{ sistema.codigo }} — {{ sistema.nombre }}</li>
+  {% endfor %}
+</ul>
+{% endblock %}
