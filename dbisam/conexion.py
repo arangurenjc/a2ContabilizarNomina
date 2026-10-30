@@ -2,17 +2,19 @@ import pyodbc
 
 
 def conectar(carpeta: str, dsn: str = "a2DATA", autocommit: bool = True) -> pyodbc.Connection:
-    # Map DSN name to driver name for DBISAM (DSN doesn't support aggregates with CatalogName)
-    dsn_to_driver = {
-        "a2DATA": "DBISAM 4 ODBC Driver",
-    }
+    """
+    Connect to a DBISAM database folder via ODBC DSN.
 
-    # Try using DRIVER first (more reliable with CatalogName + aggregates)
-    driver_name = dsn_to_driver.get(dsn, dsn)
-    try:
-        cadena = f"DRIVER={driver_name};CatalogName={carpeta};"
-        return pyodbc.connect(cadena, autocommit=autocommit)
-    except Exception:
-        # Fall back to DSN if DRIVER not found
-        cadena = f"DSN={dsn};CatalogName={carpeta};"
-        return pyodbc.connect(cadena, autocommit=autocommit)
+    Uses DRIVER= (not DSN=) with CatalogName because the DBISAM 4 ODBC driver
+    fails on aggregate queries (COUNT, SUM, etc.) when using DSN=;CatalogName=.
+    See DBISAM error #11013 "Access denied to table or backup file".
+    """
+    # Look up registered DSN to get its driver name
+    data_sources = pyodbc.dataSources()
+    driver = data_sources.get(dsn)
+
+    if driver is None:
+        raise ValueError(f"DSN '{dsn}' no está registrado en este equipo")
+
+    cadena = f"DRIVER={driver};CatalogName={carpeta};"
+    return pyodbc.connect(cadena, autocommit=autocommit)
