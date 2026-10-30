@@ -61,6 +61,8 @@ def calcular_resumen(conceptos: list[dict], prenomina: list[dict], distribucion:
                 else:
                     acumular(fila["FPN_CONCEPTO"], concepto["FCO_DESCRIPCION"], bucket, 0.0, monto_bucket)
         else:
+            if monto == 0:
+                continue
             acumular(fila["FPN_CONCEPTO"], concepto["FCO_DESCRIPCION"], BUCKET_CONSOLIDADO, 0.0, monto)
 
     return [
@@ -75,11 +77,16 @@ def calcular_resumen(conceptos: list[dict], prenomina: list[dict], distribucion:
     ]
 
 
-def validar_porcentajes_distribucion(distribucion: list[dict], tolerancia: float = 0.01) -> list[str]:
-    totales: dict[str, float] = {}
+def validar_porcentajes_distribucion(
+    prenomina: list[dict], distribucion: list[dict], tolerancia: float = 0.01
+) -> list[str]:
+    trabajadores_con_pago = {fila["FPN_INTEGRANTE"] for fila in prenomina}
+    totales: dict[str, float] = {trabajador: 0.0 for trabajador in trabajadores_con_pago}
     for fila in distribucion:
         bucket = CONSTANTE_POR_BUCKET.get(fila["FNM_CONSTANTE"])
         if bucket is None:
             continue
-        totales[fila["FNM_INTEGRANTE"]] = totales.get(fila["FNM_INTEGRANTE"], 0.0) + float(fila["FNM_VALORDEFECTO"])
+        integrante = fila["FNM_INTEGRANTE"]
+        if integrante in totales:
+            totales[integrante] += float(fila["FNM_VALORDEFECTO"])
     return sorted(t for t, total in totales.items() if abs(total - 100.0) > tolerancia)

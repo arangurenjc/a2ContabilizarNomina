@@ -46,13 +46,49 @@ class CalcularResumenTests(unittest.TestCase):
         prenomina = [{"FPN_TIPO": 0, "FPN_CONCEPTO": "999", "FPN_INTEGRANTE": "V001", "FPN_MONTO": 10}]
         self.assertEqual(calcular_resumen(CONCEPTOS, prenomina, DISTRIBUCION), [])
 
+    def test_deduccion_no_bonificable_con_monto_cero_no_genera_linea(self):
+        prenomina = [{"FPN_TIPO": 1, "FPN_CONCEPTO": "900", "FPN_INTEGRANTE": "V001", "FPN_MONTO": 0}]
+        self.assertEqual(calcular_resumen(CONCEPTOS, prenomina, DISTRIBUCION), [])
+
+    def test_constante_no_reconocida_se_ignora_en_distribucion(self):
+        distribucion_con_constante_extra = DISTRIBUCION + [
+            {"FNM_CONSTANTE": "XP01P", "FNM_INTEGRANTE": "V001", "FNM_VALORDEFECTO": 90},
+        ]
+        prenomina = [{"FPN_TIPO": 0, "FPN_CONCEPTO": "001", "FPN_INTEGRANTE": "V001", "FPN_MONTO": 1000}]
+        lineas = calcular_resumen(CONCEPTOS, prenomina, distribucion_con_constante_extra)
+        por_bucket = {l.tipo_centro_costo: l.monto_debito for l in lineas if l.concepto_codigo == "001"}
+        self.assertAlmostEqual(por_bucket[BUCKET_OPE], 700.0)
+        self.assertAlmostEqual(por_bucket[BUCKET_ADM], 300.0)
+        self.assertNotIn("XP01P", por_bucket)
+        self.assertEqual(len(lineas), 2)
+
 
 class ValidarPorcentajesTests(unittest.TestCase):
     def test_detecta_trabajador_cuya_distribucion_no_suma_100(self):
+        prenomina = [{"FPN_TIPO": 0, "FPN_CONCEPTO": "001", "FPN_INTEGRANTE": "V002", "FPN_MONTO": 1000}]
         distribucion = [
             {"FNM_CONSTANTE": "XPOPE", "FNM_INTEGRANTE": "V002", "FNM_VALORDEFECTO": 50},
         ]
-        self.assertEqual(validar_porcentajes_distribucion(distribucion), ["V002"])
+        self.assertEqual(validar_porcentajes_distribucion(prenomina, distribucion), ["V002"])
 
     def test_no_reporta_trabajador_completo(self):
-        self.assertEqual(validar_porcentajes_distribucion(DISTRIBUCION), [])
+        prenomina = [{"FPN_TIPO": 0, "FPN_CONCEPTO": "001", "FPN_INTEGRANTE": "V001", "FPN_MONTO": 1000}]
+        self.assertEqual(validar_porcentajes_distribucion(prenomina, DISTRIBUCION), [])
+
+    def test_trabajador_sin_filas_de_distribucion_es_detectado(self):
+        prenomina = [{"FPN_TIPO": 0, "FPN_CONCEPTO": "001", "FPN_INTEGRANTE": "V003", "FPN_MONTO": 500}]
+        self.assertEqual(validar_porcentajes_distribucion(prenomina, DISTRIBUCION), ["V003"])
+
+    def test_trabajador_en_distribucion_pero_fuera_de_prenomina_se_ignora(self):
+        prenomina = [{"FPN_TIPO": 0, "FPN_CONCEPTO": "001", "FPN_INTEGRANTE": "V001", "FPN_MONTO": 1000}]
+        distribucion = DISTRIBUCION + [
+            {"FNM_CONSTANTE": "XPOPE", "FNM_INTEGRANTE": "V999", "FNM_VALORDEFECTO": 10},
+        ]
+        self.assertEqual(validar_porcentajes_distribucion(prenomina, distribucion), [])
+
+    def test_constante_no_reconocida_se_ignora_en_validacion(self):
+        prenomina = [{"FPN_TIPO": 0, "FPN_CONCEPTO": "001", "FPN_INTEGRANTE": "V001", "FPN_MONTO": 1000}]
+        distribucion_con_constante_extra = DISTRIBUCION + [
+            {"FNM_CONSTANTE": "XP01P", "FNM_INTEGRANTE": "V001", "FNM_VALORDEFECTO": 90},
+        ]
+        self.assertEqual(validar_porcentajes_distribucion(prenomina, distribucion_con_constante_extra), [])
