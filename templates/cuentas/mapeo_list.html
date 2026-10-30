@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Mapeo de Cuentas</h1>
+<ul>
+  {% for mapeo in mapeos %}
+    <li>{{ mapeo.concepto_codigo }} — {{ mapeo.concepto_descripcion }} ({{ mapeo.tipo_centro_costo }}) &rarr; {{ mapeo.cuenta_contable_codigo }}</li>
+  {% endfor %}
+</ul>
+{% endblock %}

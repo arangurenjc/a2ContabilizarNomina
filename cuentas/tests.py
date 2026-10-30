@@ -1,5 +1,6 @@
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from django.urls import reverse
 
 from configuracion.models import SistemaContable, SistemaNomina
 from cuentas.models import CuentaDiferencia, MapeoCuenta, TipoNomina
@@ -66,3 +67,31 @@ class CuentaDiferenciaTests(TestCase):
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
                 CuentaDiferencia.objects.create(sistema_contable=sc, tipo_nomina=tn, cuenta_contable_codigo="2999")
+
+
+class MapeoCuentaViewTests(TestCase):
+    def test_crear_mapeo_elige_cuenta_del_catalogo(self):
+        import os
+        from pathlib import Path
+
+        data_dir = str(Path(__file__).resolve().parents[1] / "DATA")
+        sc = SistemaContable.objects.create(
+            codigo="USD", nombre="Contabilidad USD",
+            ruta_carpeta_trabajo=data_dir, ruta_carpeta_exportacion=data_dir, dsn_odbc="a2DATA",
+        )
+        respuesta = self.client.post(
+            reverse("cuentas:mapeo_nuevo", args=[sc.pk]),
+            {
+                "concepto_codigo": "001",
+                "concepto_descripcion": "Sueldo básico",
+                "tipo_centro_costo": "OPE",
+                "cuenta_contable_codigo": MapeoCuenta.objects.none() and "" or self._primera_cuenta(data_dir),
+                "activo": "on",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertTrue(MapeoCuenta.objects.filter(sistema_contable=sc, concepto_codigo="001").exists())
+
+    def _primera_cuenta(self, data_dir):
+        from cuentas.catalogo import listar_cuentas
+        return listar_cuentas(data_dir)[0]["codigo"]

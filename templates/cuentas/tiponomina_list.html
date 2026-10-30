@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Tipos de Nómina</h1>
+<ul>
+  {% for tipo in tipos %}
+    <li>{{ tipo.codigo }} — {{ tipo.nombre }}</li>
+  {% endfor %}
+</ul>
+{% endblock %}

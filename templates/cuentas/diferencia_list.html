@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Cuentas de Diferencia</h1>
+<ul>
+  {% for diferencia in diferencias %}
+    <li>{{ diferencia.tipo_nomina }} &rarr; {{ diferencia.cuenta_contable_codigo }}</li>
+  {% endfor %}
+</ul>
+{% endblock %}
