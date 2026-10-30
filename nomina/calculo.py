@@ -1,0 +1,85 @@
+from dataclasses import dataclass
+
+BUCKET_OPE = "OPE"
+BUCKET_ADM = "ADM"
+BUCKET_VTA = "VTA"
+BUCKET_CONSOLIDADO = "CONSOLIDADO"
+
+CONSTANTE_POR_BUCKET = {"XPOPE": BUCKET_OPE, "XPADM": BUCKET_ADM, "XPVTA": BUCKET_VTA}
+BUCKETS_DISTRIBUIBLES = (BUCKET_OPE, BUCKET_ADM, BUCKET_VTA)
+
+
+@dataclass(frozen=True)
+class LineaResumen:
+    concepto_codigo: str
+    concepto_descripcion: str
+    tipo_centro_costo: str
+    monto_debito: float
+    monto_credito: float
+
+
+def _porcentajes_por_trabajador(distribucion: list[dict]) -> dict[str, dict[str, float]]:
+    resultado: dict[str, dict[str, float]] = {}
+    for fila in distribucion:
+        bucket = CONSTANTE_POR_BUCKET.get(fila["FNM_CONSTANTE"])
+        if bucket is None:
+            continue
+        resultado.setdefault(fila["FNM_INTEGRANTE"], {})[bucket] = float(fila["FNM_VALORDEFECTO"])
+    return resultado
+
+
+def calcular_resumen(conceptos: list[dict], prenomina: list[dict], distribucion: list[dict]) -> list[LineaResumen]:
+    conceptos_por_codigo = {c["FCO_CODIGO"]: c for c in conceptos}
+    porcentajes = _porcentajes_por_trabajador(distribucion)
+    acumulado: dict[tuple[str, str], list] = {}
+
+    def acumular(codigo, descripcion, bucket, debito, credito):
+        clave = (codigo, bucket)
+        if clave not in acumulado:
+            acumulado[clave] = [descripcion, 0.0, 0.0]
+        acumulado[clave][1] += debito
+        acumulado[clave][2] += credito
+
+    for fila in prenomina:
+        concepto = conceptos_por_codigo.get(fila["FPN_CONCEPTO"])
+        if concepto is None:
+            continue
+
+        monto = float(fila["FPN_MONTO"])
+        es_asignacion = concepto["FCO_TIPO"] == 0
+        es_bonificable = concepto["FCO_BONIFICABLE"] == 1
+
+        if es_asignacion or es_bonificable:
+            porcentajes_trabajador = porcentajes.get(fila["FPN_INTEGRANTE"], {})
+            for bucket in BUCKETS_DISTRIBUIBLES:
+                porcentaje = porcentajes_trabajador.get(bucket, 0.0)
+                monto_bucket = monto * (porcentaje / 100)
+                if monto_bucket == 0:
+                    continue
+                if es_asignacion:
+                    acumular(fila["FPN_CONCEPTO"], concepto["FCO_DESCRIPCION"], bucket, monto_bucket, 0.0)
+                else:
+                    acumular(fila["FPN_CONCEPTO"], concepto["FCO_DESCRIPCION"], bucket, 0.0, monto_bucket)
+        else:
+            acumular(fila["FPN_CONCEPTO"], concepto["FCO_DESCRIPCION"], BUCKET_CONSOLIDADO, 0.0, monto)
+
+    return [
+        LineaResumen(
+            concepto_codigo=clave[0],
+            concepto_descripcion=valores[0],
+            tipo_centro_costo=clave[1],
+            monto_debito=round(valores[1], 2),
+            monto_credito=round(valores[2], 2),
+        )
+        for clave, valores in sorted(acumulado.items())
+    ]
+
+
+def validar_porcentajes_distribucion(distribucion: list[dict], tolerancia: float = 0.01) -> list[str]:
+    totales: dict[str, float] = {}
+    for fila in distribucion:
+        bucket = CONSTANTE_POR_BUCKET.get(fila["FNM_CONSTANTE"])
+        if bucket is None:
+            continue
+        totales[fila["FNM_INTEGRANTE"]] = totales.get(fila["FNM_INTEGRANTE"], 0.0) + float(fila["FNM_VALORDEFECTO"])
+    return sorted(t for t, total in totales.items() if abs(total - 100.0) > tolerancia)
