@@ -9,38 +9,55 @@
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
 <body>
-{% block nav %}
 <header class="app-topbar">
-  <button class="app-sidebar-toggle" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-label="Abrir menú">
-    <span></span><span></span><span></span>
-  </button>
   <a class="app-topbar-brand" href="{% url 'procesos:preliminar' %}">Asiento Contable de Nómina</a>
 </header>
 
-{% comment %}
-Menú lateral "off-canvas": vive oculto a la izquierda y se desliza hacia la
-derecha para mostrarse al presionar el botón de menú de arriba (el
-componente de Bootstrap ya vendorizado hace la animación, sin JS propio).
-{% endcomment %}
-<div class="offcanvas offcanvas-start app-sidebar" tabindex="-1" id="sidebarMenu" aria-labelledby="sidebarMenuLabel">
-  <div class="offcanvas-header">
-    <h5 class="offcanvas-title" id="sidebarMenuLabel">Menú</h5>
-    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
-  </div>
-  <div class="offcanvas-body">
-    <ul class="app-sidebar-nav">
-      <li><a href="{% url 'procesos:preliminar' %}">Ver preliminar</a></li>
-      <li><a href="{% url 'procesos:historial' %}">Historial</a></li>
-      <li><a href="{% url 'configuracion:sistema_nomina_lista' %}">Sistemas de nómina</a></li>
-      <li><a href="{% url 'configuracion:sistema_contable_lista' %}">Sistemas contables</a></li>
-      <li><a href="{% url 'cuentas:tiponomina_lista' %}">Tipos de nómina</a></li>
-    </ul>
-  </div>
+<div class="app-layout">
+  {% block nav %}
+  {% comment %}
+  Riel lateral PERSISTENTE (no una superposición): ocupa su propio espacio y
+  empuja el área de trabajo de la derecha. Contraído muestra solo los íconos;
+  expandido muestra ícono + título. El botón de arriba alterna el estado y lo
+  recuerda en localStorage (ver static/js/sidebar.js).
+
+  Cada ícono vive en su propio archivo bajo templates/icons/ — para poner tu
+  propio ícono, reemplaza el contenido de ese archivo (es solo el <svg>, nada
+  más que tocar aquí ni en el CSS/JS).
+  {% endcomment %}
+  <aside class="app-sidebar" id="appSidebar">
+    <button type="button" class="app-sidebar-collapse-btn" id="btnColapsarSidebar" aria-label="Expandir o contraer el menú">
+      <span class="app-sidebar-collapse-icon">&laquo;</span>
+    </button>
+    <nav class="app-sidebar-nav">
+      <a class="app-sidebar-item" href="{% url 'procesos:preliminar' %}" title="Ver preliminar">
+        <span class="app-sidebar-icon">{% include "icons/preliminar.html" %}</span>
+        <span class="app-sidebar-label">Ver preliminar</span>
+      </a>
+      <a class="app-sidebar-item" href="{% url 'procesos:historial' %}" title="Historial">
+        <span class="app-sidebar-icon">{% include "icons/historial.html" %}</span>
+        <span class="app-sidebar-label">Historial</span>
+      </a>
+      <a class="app-sidebar-item" href="{% url 'configuracion:sistema_nomina_lista' %}" title="Sistemas de nómina">
+        <span class="app-sidebar-icon">{% include "icons/sistemas_nomina.html" %}</span>
+        <span class="app-sidebar-label">Sistemas de nómina</span>
+      </a>
+      <a class="app-sidebar-item" href="{% url 'configuracion:sistema_contable_lista' %}" title="Sistemas contables">
+        <span class="app-sidebar-icon">{% include "icons/sistemas_contables.html" %}</span>
+        <span class="app-sidebar-label">Sistemas contables</span>
+      </a>
+      <a class="app-sidebar-item" href="{% url 'cuentas:tiponomina_lista' %}" title="Tipos de nómina">
+        <span class="app-sidebar-icon">{% include "icons/tipos_nomina.html" %}</span>
+        <span class="app-sidebar-label">Tipos de nómina</span>
+      </a>
+    </nav>
+  </aside>
+  {% endblock %}
+
+  <main class="app-content">
+  {% block content %}{% endblock %}
+  </main>
 </div>
-{% endblock %}
-<main class="container main-content">
-{% block content %}{% endblock %}
-</main>
 
 {% comment %}
 Modal reutilizable del explorador de carpetas del servidor (ver
@@ -64,6 +81,7 @@ el script lo usa desde cualquier página que tenga un input de ruta.
 </div>
 
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'js/sidebar.js' %}"></script>
 <script src="{% static 'js/explorador-carpetas.js' %}"></script>
 {% block extra_js %}{% endblock %}
 </body>
