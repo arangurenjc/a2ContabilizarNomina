@@ -19,4 +19,5 @@ from django.urls import include, path
 urlpatterns = [
     path("configuracion/", include("configuracion.urls")),
     path("cuentas/", include("cuentas.urls")),
+    path("procesos/", include("procesos.urls")),
 ]

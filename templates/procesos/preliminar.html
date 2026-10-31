@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Ver preliminar</h1>
+<form method="get">{{ form.as_p }}<button type="submit">Ver preliminar</button></form>
+
+{% if errores_distribucion %}
+<p>Trabajadores con distribución incompleta (no suma 100%): {{ errores_distribucion|join:", " }}</p>
+{% endif %}
+
+{% if resumen %}
+  {% if resumen.pendientes %}
+    <ul>{% for p in resumen.pendientes %}<li>{{ p }} sin cuenta configurada</li>{% endfor %}</ul>
+  {% endif %}
+  <table>
+    <tr><th>Concepto</th><th>Centro de costo</th><th>Cuenta</th><th>Débito</th><th>Crédito</th></tr>
+    {% for linea in resumen.lineas %}
+    <tr>
+      <td>{{ linea.concepto_descripcion }}</td>
+      <td>{{ linea.tipo_centro_costo }}</td>
+      <td>{{ linea.cuenta_contable_codigo }}</td>
+      <td>{{ linea.monto_debito }}</td>
+      <td>{{ linea.monto_credito }}</td>
+    </tr>
+    {% endfor %}
+    <tr><td colspan="3">Total</td><td>{{ resumen.total_debito }}</td><td>{{ resumen.total_credito }}</td></tr>
+  </table>
+{% endif %}
+{% endblock %}
