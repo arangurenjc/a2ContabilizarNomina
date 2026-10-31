@@ -2,7 +2,7 @@ import datetime
 
 from django.db import transaction
 from django.http import HttpResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.generic import DetailView, ListView
 
@@ -117,7 +117,7 @@ def exportar_preliminar_excel(request):
 
 
 def exportar_historial_excel(request, pk):
-    corrida = CorridaNomina.objects.get(pk=pk)
+    corrida = get_object_or_404(CorridaNomina, pk=pk)
     contenido = generar_excel([
         {
             "concepto": d.concepto_descripcion, "centro_costo": d.tipo_centro_costo,
