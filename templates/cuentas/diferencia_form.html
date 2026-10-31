@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block content %}
 <p class="mb-1"><a href="{% url 'cuentas:diferencia_lista' sistema_contable_id %}">&larr; {{ sistema_contable }}</a></p>
 <h1 class="h3 mb-3">{{ titulo }}</h1>
@@ -6,7 +7,16 @@
   <form method="post">
     {% csrf_token %}
     {{ form.as_p }}
+    <div class="mb-3 position-relative" data-buscador-cuentas="catalogo-cuentas" data-campo-oculto="id_cuenta_contable_codigo">
+      <label for="buscador_cuenta" class="form-label">Cuenta contable (buscar por código o nombre)</label>
+      <input type="text" id="buscador_cuenta" class="form-control" placeholder="ej: gasto operario" autocomplete="off">
+      <div class="list-group buscador-resultados d-none position-absolute w-100" style="max-height: 280px; overflow-y: auto;"></div>
+    </div>
     <button type="submit" class="btn btn-primary">Guardar</button>
   </form>
 </div>
+{{ form.cuentas_lista|json_script:"catalogo-cuentas" }}
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/buscador-cuentas.js' %}"></script>
 {% endblock %}

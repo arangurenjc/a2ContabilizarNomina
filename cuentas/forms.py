@@ -19,8 +19,15 @@ class MapeoCuentaForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.instance.sistema_contable = sistema_contable
         cuentas = listar_cuentas(sistema_contable.ruta_carpeta_trabajo, sistema_contable.dsn_odbc)
+        # El campo sigue validando contra el catálogo real (ChoiceField), pero
+        # se oculta: la selección real la hace el buscador en JS
+        # (static/js/buscador-cuentas.js), que escribe el código elegido en este
+        # input oculto. `cuentas_lista` queda disponible para que el template lo
+        # vuelque como JSON (vía json_script) y el buscador filtre en el cliente.
+        self.cuentas_lista = cuentas
         self.fields["cuenta_contable_codigo"] = forms.ChoiceField(
-            choices=[(c["codigo"], f"{c['codigo']} - {c['descripcion']}") for c in cuentas]
+            choices=[(c["codigo"], f"{c['codigo']} - {c['descripcion']}") for c in cuentas],
+            widget=forms.HiddenInput(),
         )
 
 
@@ -33,6 +40,8 @@ class CuentaDiferenciaForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.instance.sistema_contable = sistema_contable
         cuentas = listar_cuentas(sistema_contable.ruta_carpeta_trabajo, sistema_contable.dsn_odbc)
+        self.cuentas_lista = cuentas
         self.fields["cuenta_contable_codigo"] = forms.ChoiceField(
-            choices=[(c["codigo"], f"{c['codigo']} - {c['descripcion']}") for c in cuentas]
+            choices=[(c["codigo"], f"{c['codigo']} - {c['descripcion']}") for c in cuentas],
+            widget=forms.HiddenInput(),
         )

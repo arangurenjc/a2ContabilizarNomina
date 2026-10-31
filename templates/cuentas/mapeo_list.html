@@ -6,19 +6,27 @@
   <a href="{% url 'cuentas:mapeo_nuevo' sistema_contable_id %}" class="btn btn-primary">+ Nuevo</a>
 </div>
 
+{% regroup mapeos by concepto_codigo as grupos_concepto %}
 <ul class="lista-registros">
-  {% for mapeo in mapeos %}
-    <li>
-      <div>
-        <span class="mono registro-codigo">{{ mapeo.concepto_codigo }}</span>
-        {{ mapeo.concepto_descripcion }}
-        <span class="text-body-secondary">({{ mapeo.tipo_centro_costo }})</span>
-        &rarr;
-        <span class="mono">{{ mapeo.cuenta_contable_codigo }}</span>
+  {% for grupo in grupos_concepto %}
+    <li class="concepto-grupo">
+      <div class="concepto-grupo-header">
+        <span class="mono registro-codigo">{{ grupo.grouper }}</span>
+        {{ grupo.list.0.concepto_descripcion }}
       </div>
-      <div class="registro-acciones">
-        <a href="{% url 'cuentas:mapeo_editar' sistema_contable_id mapeo.pk %}">Editar</a>
-      </div>
+      <ul class="distribucion-cuentas">
+        {% for mapeo in grupo.list %}
+          <li>
+            <div>
+              <span class="bucket-label">{{ mapeo.tipo_centro_costo }}</span>
+              &rarr; <span class="mono">{{ mapeo.cuenta_contable_codigo }}</span>
+            </div>
+            <div class="registro-acciones">
+              <a href="{% url 'cuentas:mapeo_editar' sistema_contable_id mapeo.pk %}">Editar</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
     </li>
   {% empty %}
     <li class="vacio">No hay mapeos configurados para este sistema contable.</li>

@@ -56,7 +56,12 @@ class MapeoCuentaListView(ListView):
     context_object_name = "mapeos"
 
     def get_queryset(self):
-        return MapeoCuenta.objects.filter(sistema_contable_id=self.kwargs["sistema_contable_id"])
+        # Ordenado por concepto_codigo para que `{% regroup %}` pueda agrupar
+        # en el template (regroup asume que las filas del mismo grupo ya están
+        # consecutivas, no ordena por su cuenta).
+        return MapeoCuenta.objects.filter(
+            sistema_contable_id=self.kwargs["sistema_contable_id"]
+        ).order_by("concepto_codigo", "tipo_centro_costo")
 
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)
