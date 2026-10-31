@@ -3,6 +3,7 @@ import datetime
 from django.db import transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.views.generic import DetailView, ListView
 
 from dbisam.conexion import conectar
 from nomina.calculo import calcular_resumen, validar_porcentajes_distribucion
@@ -93,3 +94,16 @@ def grabar(request):
         ])
 
     return redirect(reverse("procesos:preliminar"))
+
+
+class HistorialListView(ListView):
+    model = CorridaNomina
+    template_name = "procesos/historial_list.html"
+    context_object_name = "corridas"
+    ordering = ["-fecha_grabado"]
+
+
+class HistorialDetalleView(DetailView):
+    model = CorridaNomina
+    template_name = "procesos/historial_detalle.html"
+    context_object_name = "corrida"

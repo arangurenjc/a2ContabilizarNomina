@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Historial</h1>
+<table>
+  <tr><th>Periodo</th><th>Tipo de nómina</th><th>Sistema contable</th><th>Fecha</th><th>Asiento</th></tr>
+  {% for corrida in corridas %}
+  <tr>
+    <td><a href="{% url 'procesos:historial_detalle' corrida.pk %}">{{ corrida.periodo }}</a></td>
+    <td>{{ corrida.tipo_nomina }}</td>
+    <td>{{ corrida.sistema_contable }}</td>
+    <td>{{ corrida.fecha_grabado }}</td>
+    <td>{{ corrida.asiento_dbisam_id }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

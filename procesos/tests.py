@@ -51,6 +51,19 @@ class PreliminarViewTests(TestCase):
         self.assertEqual(respuesta.status_code, 200)
 
 
+class HistorialViewTests(TestCase):
+    def test_historial_lista_corridas(self):
+        sistema_nomina, sistema_contable, tipo_nomina = sembrar_sistemas()
+        corrida = CorridaNomina.objects.create(
+            periodo="2026-10", tipo_nomina=tipo_nomina, sistema_contable=sistema_contable, asiento_dbisam_id="5",
+        )
+        respuesta = self.client.get(reverse("procesos:historial"))
+        self.assertContains(respuesta, "2026-10")
+
+        respuesta_detalle = self.client.get(reverse("procesos:historial_detalle", args=[corrida.pk]))
+        self.assertEqual(respuesta_detalle.status_code, 200)
+
+
 class GrabarViewTests(TestCase):
     def setUp(self):
         self.carpeta_temporal = tempfile.mkdtemp(prefix="dbisam_test_")

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Corrida {{ corrida.periodo }} — {{ corrida.tipo_nomina }} / {{ corrida.sistema_contable }}</h1>
+<table>
+  <tr><th>Concepto</th><th>Centro de costo</th><th>Cuenta</th><th>Débito</th><th>Crédito</th></tr>
+  {% for detalle in corrida.detalles.all %}
+  <tr>
+    <td>{{ detalle.concepto_descripcion }}</td>
+    <td>{{ detalle.tipo_centro_costo }}</td>
+    <td>{{ detalle.cuenta_contable_codigo }}</td>
+    <td>{{ detalle.monto_debito }}</td>
+    <td>{{ detalle.monto_credito }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
