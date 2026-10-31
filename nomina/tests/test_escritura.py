@@ -139,3 +139,22 @@ class GrabarAsientoTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             grabar_asiento(conn, "TEST004", "Asiento", lineas, datetime.date(2026, 10, 29))
         conn.close()
+
+    def test_rechaza_numero_mayor_a_30_caracteres(self):
+        conn = conectar(self.carpeta_temporal, autocommit=False)
+        cur = conn.cursor()
+        cur.execute("SELECT COUNT(*) FROM a2ContabDiario")
+        antes_header = cur.fetchone()[0]
+
+        # NUMERO es FixedChar(30): el driver aceptaría un valor más largo
+        # truncándolo en silencio a 30 caracteres, lo que haría que el
+        # `numero` devuelto ya no coincida con ninguna fila real. Debe
+        # rechazarse en vez de truncarse.
+        numero_muy_largo = "X" * 31
+        lineas = [LineaAsiento("001", "Sueldo", "OPE", "5101", 700.0, 0.0)]
+        with self.assertRaises(ValueError):
+            grabar_asiento(conn, numero_muy_largo, "Asiento", lineas, datetime.date(2026, 10, 29))
+
+        cur.execute("SELECT COUNT(*) FROM a2ContabDiario")
+        self.assertEqual(cur.fetchone()[0], antes_header)
+        conn.close()

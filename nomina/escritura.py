@@ -20,6 +20,16 @@ def grabar_asiento(conn, numero: str, descripcion: str, lineas: list, fecha, tip
     if conn.autocommit:
         raise ValueError("grabar_asiento requiere una conexión con autocommit=False")
 
+    # NUMERO es FixedChar(30) en a2ContabDiario/a2ContabDiarioMov. El driver
+    # inserta un valor más largo sin error, truncándolo a 30 caracteres en
+    # silencio — pero grabar_asiento seguiría devolviendo el `numero` original
+    # (sin truncar), que ya no coincidiría con ninguna fila real. Se rechaza
+    # explícitamente en vez de truncar: `numero` lo escribe el usuario a mano
+    # y debe ser exactamente lo que se guarda, no una versión acortada que no
+    # pidió.
+    if len(numero) > 30:
+        raise ValueError(f"numero no puede exceder 30 caracteres (recibido: {len(numero)})")
+
     cur = conn.cursor()
 
     try:
