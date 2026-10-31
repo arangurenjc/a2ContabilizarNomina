@@ -1,17 +1,27 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Corrida {{ corrida.periodo }} — {{ corrida.tipo_nomina }} / {{ corrida.sistema_contable }}</h1>
-<p><a href="{% url 'procesos:historial_excel' corrida.pk %}">Exportar a Excel</a></p>
-<table>
-  <tr><th>Concepto</th><th>Centro de costo</th><th>Cuenta</th><th>Débito</th><th>Crédito</th></tr>
-  {% for detalle in corrida.detalles.all %}
-  <tr>
-    <td>{{ detalle.concepto_descripcion }}</td>
-    <td>{{ detalle.tipo_centro_costo }}</td>
-    <td>{{ detalle.cuenta_contable_codigo }}</td>
-    <td>{{ detalle.monto_debito }}</td>
-    <td>{{ detalle.monto_credito }}</td>
-  </tr>
-  {% endfor %}
-</table>
+<p class="mb-1"><a href="{% url 'procesos:historial' %}">&larr; Historial</a></p>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Corrida {{ corrida.periodo }} — {{ corrida.tipo_nomina }} / {{ corrida.sistema_contable }}</h1>
+  <a href="{% url 'procesos:historial_excel' corrida.pk %}" class="btn btn-outline-secondary btn-sm">Exportar a Excel</a>
+</div>
+
+<div class="table-responsive panel p-0">
+  <table class="table-ledger mb-0">
+    <thead>
+      <tr><th>Concepto</th><th>Centro de costo</th><th>Cuenta</th><th class="num">Débito</th><th class="num">Crédito</th></tr>
+    </thead>
+    <tbody>
+      {% for detalle in corrida.detalles.all %}
+      <tr>
+        <td>{{ detalle.concepto_descripcion }}</td>
+        <td>{{ detalle.tipo_centro_costo }}</td>
+        <td class="mono">{{ detalle.cuenta_contable_codigo }}</td>
+        <td class="num">{{ detalle.monto_debito }}</td>
+        <td class="num">{{ detalle.monto_credito }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% endblock %}

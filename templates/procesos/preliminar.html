@@ -1,38 +1,75 @@
 {% extends "base.html" %}
 {% load l10n %}
 {% block content %}
-<h1>Ver preliminar</h1>
-<form method="get">{{ form.as_p }}<button type="submit">Ver preliminar</button></form>
+<h1 class="h3 mb-3">Ver preliminar</h1>
+
+<div class="panel mb-4">
+  <form method="get" class="row gy-3 align-items-end">
+    <div class="col-sm-3">{{ form.periodo.label_tag }}{{ form.periodo }}</div>
+    <div class="col-sm-3">{{ form.tipo_nomina.label_tag }}{{ form.tipo_nomina }}</div>
+    <div class="col-sm-4">{{ form.sistema_contable.label_tag }}{{ form.sistema_contable }}</div>
+    <div class="col-sm-2">
+      <button type="submit" class="btn btn-primary w-100">Ver preliminar</button>
+    </div>
+  </form>
+</div>
 
 {% if form.errors %}
-<ul>
-  {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
-  {% for campo in form %}{% for error in campo.errors %}<li>{{ campo.label }}: {{ error }}</li>{% endfor %}{% endfor %}
-</ul>
+<div class="callout-pendientes mb-4">
+  <ul class="mb-0">
+    {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+    {% for campo in form %}{% for error in campo.errors %}<li>{{ campo.label }}: {{ error }}</li>{% endfor %}{% endfor %}
+  </ul>
+</div>
 {% endif %}
 
 {% if errores_distribucion %}
-<p>Trabajadores con distribución incompleta (no suma 100%): {{ errores_distribucion|join:", " }}</p>
+<div class="callout-pendientes mb-4">
+  <div class="callout-titulo">Distribución incompleta</div>
+  Trabajadores cuya distribución por centro de costo no suma 100%: {{ errores_distribucion|join:", " }}
+</div>
 {% endif %}
 
 {% if resumen %}
-  <p><a href="{% url 'procesos:preliminar_excel' %}?{{ request.GET.urlencode }}">Exportar a Excel</a></p>
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      {% if resumen.cuadra %}
+        <span class="badge-cuadra">Asiento balanceado</span>
+      {% endif %}
+    </div>
+    <a href="{% url 'procesos:preliminar_excel' %}?{{ request.GET.urlencode }}" class="btn btn-outline-secondary btn-sm">Exportar a Excel</a>
+  </div>
+
   {% if resumen.pendientes %}
+  <div class="callout-pendientes">
+    <div class="callout-titulo">Pendientes antes de poder grabar</div>
     <ul>{% for p in resumen.pendientes %}<li>{{ p }}</li>{% endfor %}</ul>
+  </div>
   {% endif %}
-  <table>
-    <tr><th>Concepto</th><th>Centro de costo</th><th>Cuenta</th><th>Débito</th><th>Crédito</th></tr>
-    {% for linea in resumen.lineas %}
-    <tr>
-      <td>{{ linea.concepto_descripcion }}</td>
-      <td>{{ linea.tipo_centro_costo }}</td>
-      <td>{{ linea.cuenta_contable_codigo }}</td>
-      <td>{{ linea.monto_debito }}</td>
-      <td>{{ linea.monto_credito }}</td>
-    </tr>
-    {% endfor %}
-    <tr><td colspan="3">Total</td><td>{{ resumen.total_debito }}</td><td>{{ resumen.total_credito }}</td></tr>
-  </table>
+
+  <div class="table-responsive panel p-0">
+    <table class="table-ledger mb-0">
+      <thead>
+        <tr><th>Concepto</th><th>Centro de costo</th><th>Cuenta</th><th class="num">Débito</th><th class="num">Crédito</th></tr>
+      </thead>
+      <tbody>
+        {% for linea in resumen.lineas %}
+        <tr>
+          <td>{{ linea.concepto_descripcion }}</td>
+          <td>{{ linea.tipo_centro_costo }}</td>
+          <td class="mono">{{ linea.cuenta_contable_codigo }}</td>
+          <td class="num">{{ linea.monto_debito }}</td>
+          <td class="num">{{ linea.monto_credito }}</td>
+        </tr>
+        {% endfor %}
+        <tr class="fila-total">
+          <td colspan="3">Total</td>
+          <td class="num">{{ resumen.total_debito }}</td>
+          <td class="num">{{ resumen.total_credito }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 
   {# El asiento solo se puede grabar si no quedan pendientes, la distribución por
      centro de costo es válida y hay al menos una línea. `resumen.pendientes` ya
@@ -40,27 +77,29 @@
      también `resumen.lineas` de forma explícita: es una comprobación barata y acá
      se está grabando dinero. #}
   {% if not resumen.pendientes and not errores_distribucion and resumen.lineas %}
-    <h2>Grabar asiento</h2>
-    <form method="post" action="{% url 'procesos:grabar' %}">
-      {% csrf_token %}
-      {# Los mismos valores que se acaban de previsualizar. #}
-      <input type="hidden" name="periodo" value="{{ form.periodo.value|default_if_none:'' }}">
-      <input type="hidden" name="tipo_nomina" value="{{ form.tipo_nomina.value|default_if_none:'' }}">
-      <input type="hidden" name="sistema_contable" value="{{ form.sistema_contable.value|default_if_none:'' }}">
-      {# Totales aprobados por el usuario: la vista `grabar` recalcula y compara
-         contra estos antes de escribir, porque a2Prenomina puede haber cambiado.
-         `localize off` evita que la configuración regional meta separadores de
-         miles o coma decimal, que romperían el parseo del FloatField. #}
-      {% localize off %}
-      <input type="hidden" name="total_debito_previsualizado" value="{{ resumen.total_debito }}">
-      <input type="hidden" name="total_credito_previsualizado" value="{{ resumen.total_credito }}">
-      {% endlocalize %}
-      <p>
-        <label for="id_numero_grabar">Número de comprobante</label>
-        <input type="text" id="id_numero_grabar" name="numero" maxlength="30" required>
-      </p>
-      <button type="submit">Grabar asiento</button>
-    </form>
+    <div class="panel mt-4" style="max-width: 460px;">
+      <h2 class="h5 mb-3">Grabar asiento</h2>
+      <form method="post" action="{% url 'procesos:grabar' %}">
+        {% csrf_token %}
+        {# Los mismos valores que se acaban de previsualizar. #}
+        <input type="hidden" name="periodo" value="{{ form.periodo.value|default_if_none:'' }}">
+        <input type="hidden" name="tipo_nomina" value="{{ form.tipo_nomina.value|default_if_none:'' }}">
+        <input type="hidden" name="sistema_contable" value="{{ form.sistema_contable.value|default_if_none:'' }}">
+        {# Totales aprobados por el usuario: la vista `grabar` recalcula y compara
+           contra estos antes de escribir, porque a2Prenomina puede haber cambiado.
+           `localize off` evita que la configuración regional meta separadores de
+           miles o coma decimal, que romperían el parseo del FloatField. #}
+        {% localize off %}
+        <input type="hidden" name="total_debito_previsualizado" value="{{ resumen.total_debito }}">
+        <input type="hidden" name="total_credito_previsualizado" value="{{ resumen.total_credito }}">
+        {% endlocalize %}
+        <div class="mb-3">
+          <label for="id_numero_grabar" class="form-label">Número de comprobante</label>
+          <input type="text" id="id_numero_grabar" name="numero" maxlength="30" required class="w-100">
+        </div>
+        <button type="submit" class="btn btn-primary">Grabar asiento</button>
+      </form>
+    </div>
   {% endif %}
 {% endif %}
 {% endblock %}

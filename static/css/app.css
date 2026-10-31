@@ -1,0 +1,313 @@
+/* ===== Tipografía autohospedada (sin CDN) ===== */
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("../fonts/ibm-plex-sans/ibm-plex-sans-variable.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/ibm-plex-mono/ibm-plex-mono-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/ibm-plex-mono/ibm-plex-mono-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/ibm-plex-mono/ibm-plex-mono-600.woff2") format("woff2");
+}
+
+/* ===== Tokens de diseño ===== */
+:root {
+  --color-bg: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-ink: #1b2430;
+  --color-ink-muted: #5b6675;
+  --color-primary: #1b4f72;
+  --color-primary-dark: #153e59;
+  --color-success: #2e7d5b;
+  --color-success-bg: #e8f3ee;
+  --color-warning: #b7791f;
+  --color-warning-bg: #fbf2e3;
+  --color-danger: #b3261e;
+  --color-danger-bg: #fbeae8;
+  --color-border: #e2e5ea;
+  --radius: 0.375rem;
+}
+
+/* ===== Base ===== */
+body {
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+  font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+a {
+  color: var(--color-primary);
+}
+
+h1, h2, h3 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.main-content {
+  padding-top: 2rem;
+  padding-bottom: 3rem;
+}
+
+/* Números, códigos de concepto/cuenta y número de comprobante: una tipografía
+   monoespaciada deja claro cuáles columnas deben cuadrar/alinearse — igual que
+   en un libro contable físico. No es decoración, es contenido. */
+.mono {
+  font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+
+/* ===== Navegación superior ===== */
+.app-nav {
+  background-color: var(--color-primary);
+}
+
+.app-nav .navbar-brand {
+  color: #ffffff;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.app-nav .nav-link {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.app-nav .nav-link:hover,
+.app-nav .nav-link.active {
+  color: #ffffff;
+}
+
+/* ===== Panel contenedor de formularios ===== */
+.panel {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+}
+
+.panel + .panel {
+  margin-top: 1.5rem;
+}
+
+/* ===== Botones (Bootstrap define estos colores en hexadecimales fijos; se
+   sobreescriben explícitamente aquí en vez de depender de variables CSS que
+   el bundle compilado no expone para los componentes) ===== */
+.btn-primary {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active {
+  background-color: var(--color-primary-dark);
+  border-color: var(--color-primary-dark);
+}
+
+.btn-outline-primary {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.btn-outline-primary:hover,
+.btn-outline-primary:focus,
+.btn-outline-primary:active {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.btn-outline-secondary {
+  color: var(--color-ink-muted);
+  border-color: var(--color-border);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 0.2rem rgba(27, 79, 114, 0.15);
+}
+
+/* ===== Tabla contable ===== */
+.table-ledger {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 0;
+}
+
+.table-ledger th {
+  text-align: left;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  border-bottom: 1px solid var(--color-ink);
+  padding: 0.5rem 0.75rem;
+  white-space: nowrap;
+}
+
+.table-ledger td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.table-ledger tbody tr:last-child td {
+  border-bottom: 1px solid var(--color-ink);
+}
+
+/* Columnas numéricas: alineadas a la derecha y monoespaciadas, para que
+   un vistazo vertical muestre de inmediato si débito y crédito cuadran. */
+.table-ledger .num {
+  font-family: "IBM Plex Mono", monospace;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Fila de total: doble línea superior, la convención de cierre de un
+   libro mayor — no una tarjeta genérica con sombra. */
+.table-ledger .fila-total td {
+  border-top: 3px double var(--color-ink);
+  border-bottom: none;
+  font-weight: 600;
+}
+
+/* ===== Aviso de pendientes: ámbar, no rojo. Son parte normal del flujo
+   (hay que completar un mapeo), no un error del sistema. ===== */
+.callout-pendientes {
+  background-color: var(--color-warning-bg);
+  border: 1px solid var(--color-warning);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.callout-pendientes .callout-titulo {
+  color: var(--color-warning);
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.callout-pendientes ul {
+  margin-bottom: 0;
+}
+
+/* ===== Confirmación de balance ===== */
+.badge-cuadra {
+  background-color: var(--color-success-bg);
+  color: var(--color-success);
+  border: 1px solid var(--color-success);
+  border-radius: var(--radius);
+  padding: 0.35rem 0.75rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  display: inline-block;
+}
+
+/* ===== Formularios (sin depender de clases que Django no agrega por
+   defecto a los widgets — se estiliza el elemento directamente, acotado
+   a los formularios dentro de un .panel) ===== */
+.panel form p {
+  margin-bottom: 1rem;
+}
+
+.panel form label {
+  display: block;
+  font-weight: 500;
+  font-size: 0.875rem;
+  color: var(--color-ink-muted);
+  margin-bottom: 0.35rem;
+}
+
+.panel form input[type="text"],
+.panel form input[type="number"],
+.panel form input[type="email"],
+.panel form select,
+.panel form textarea {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background-color: #ffffff;
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+.panel form input[type="text"]:focus,
+.panel form input[type="number"]:focus,
+.panel form input[type="email"]:focus,
+.panel form select:focus,
+.panel form textarea:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 0.2rem rgba(27, 79, 114, 0.15);
+}
+
+.panel form input[type="checkbox"] {
+  width: auto;
+  margin-right: 0.4rem;
+}
+
+.panel form ul.errorlist {
+  list-style: none;
+  padding: 0;
+  margin: 0.25rem 0 0;
+  color: var(--color-danger);
+  font-size: 0.875rem;
+}
+
+/* ===== Listas de registros (sistemas, mapeos, tipos de nómina) ===== */
+.lista-registros {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.lista-registros li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.1rem;
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.lista-registros li:last-child {
+  border-bottom: none;
+}
+
+.lista-registros li.vacio {
+  color: var(--color-ink-muted);
+  justify-content: flex-start;
+}
+
+.lista-registros .registro-codigo {
+  font-family: "IBM Plex Mono", monospace;
+  color: var(--color-ink-muted);
+  margin-right: 0.5rem;
+}
+
+.lista-registros .registro-acciones a {
+  margin-left: 0.9rem;
+  font-size: 0.9rem;
+}

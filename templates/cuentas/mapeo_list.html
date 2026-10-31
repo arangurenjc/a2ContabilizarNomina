@@ -1,15 +1,27 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Mapeo de Cuentas</h1>
-<p><a href="{% url 'cuentas:mapeo_nuevo' sistema_contable_id %}">+ Nuevo</a></p>
-<ul>
+<p class="mb-1"><a href="{% url 'configuracion:sistema_contable_lista' %}">&larr; Sistemas contables</a></p>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Mapeo de cuentas — {{ sistema_contable }}</h1>
+  <a href="{% url 'cuentas:mapeo_nuevo' sistema_contable_id %}" class="btn btn-primary">+ Nuevo</a>
+</div>
+
+<ul class="lista-registros">
   {% for mapeo in mapeos %}
     <li>
-      {{ mapeo.concepto_codigo }} — {{ mapeo.concepto_descripcion }} ({{ mapeo.tipo_centro_costo }}) &rarr; {{ mapeo.cuenta_contable_codigo }}
-      <a href="{% url 'cuentas:mapeo_editar' sistema_contable_id mapeo.pk %}">Editar</a>
+      <div>
+        <span class="mono registro-codigo">{{ mapeo.concepto_codigo }}</span>
+        {{ mapeo.concepto_descripcion }}
+        <span class="text-body-secondary">({{ mapeo.tipo_centro_costo }})</span>
+        &rarr;
+        <span class="mono">{{ mapeo.cuenta_contable_codigo }}</span>
+      </div>
+      <div class="registro-acciones">
+        <a href="{% url 'cuentas:mapeo_editar' sistema_contable_id mapeo.pk %}">Editar</a>
+      </div>
     </li>
   {% empty %}
-    <li>No hay mapeos configurados para este sistema contable.</li>
+    <li class="vacio">No hay mapeos configurados para este sistema contable.</li>
   {% endfor %}
 </ul>
 {% endblock %}

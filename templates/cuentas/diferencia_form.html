@@ -1,4 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
-<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Guardar</button></form>
+<p class="mb-1"><a href="{% url 'cuentas:diferencia_lista' sistema_contable_id %}">&larr; {{ sistema_contable }}</a></p>
+<h1 class="h3 mb-3">{{ titulo }}</h1>
+<div class="panel" style="max-width: 540px;">
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="btn btn-primary">Guardar</button>
+  </form>
+</div>
 {% endblock %}

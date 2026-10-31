@@ -26,6 +26,7 @@ class SistemaNominaCreateView(CreateView):
     form_class = SistemaNominaForm
     template_name = "configuracion/sistema_form.html"
     success_url = reverse_lazy("configuracion:sistema_nomina_lista")
+    extra_context = {"titulo": "Nuevo sistema de nómina"}
 
 
 class SistemaNominaUpdateView(UpdateView):
@@ -33,6 +34,7 @@ class SistemaNominaUpdateView(UpdateView):
     form_class = SistemaNominaForm
     template_name = "configuracion/sistema_form.html"
     success_url = reverse_lazy("configuracion:sistema_nomina_lista")
+    extra_context = {"titulo": "Editar sistema de nómina"}
 
 
 class SistemaContableListView(ListView):
@@ -57,6 +59,7 @@ class SistemaContableCreateView(CreateView):
     form_class = SistemaContableForm
     template_name = "configuracion/sistema_form.html"
     success_url = reverse_lazy("configuracion:sistema_contable_lista")
+    extra_context = {"titulo": "Nuevo sistema contable"}
 
 
 class SistemaContableUpdateView(UpdateView):
@@ -64,3 +67,4 @@ class SistemaContableUpdateView(UpdateView):
     form_class = SistemaContableForm
     template_name = "configuracion/sistema_form.html"
     success_url = reverse_lazy("configuracion:sistema_contable_lista")
+    extra_context = {"titulo": "Editar sistema contable"}

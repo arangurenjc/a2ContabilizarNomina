@@ -18,6 +18,7 @@ class TipoNominaCreateView(CreateView):
     form_class = TipoNominaForm
     template_name = "cuentas/tiponomina_form.html"
     success_url = reverse_lazy("cuentas:tiponomina_lista")
+    extra_context = {"titulo": "Nuevo tipo de nómina"}
 
 
 class TipoNominaUpdateView(UpdateView):
@@ -25,6 +26,7 @@ class TipoNominaUpdateView(UpdateView):
     form_class = TipoNominaForm
     template_name = "cuentas/tiponomina_form.html"
     success_url = reverse_lazy("cuentas:tiponomina_lista")
+    extra_context = {"titulo": "Editar tipo de nómina"}
 
 
 class _SistemaContableEnUrlMixin:
@@ -42,6 +44,12 @@ class _SistemaContableEnUrlMixin:
         kwargs["sistema_contable"] = self.get_sistema_contable()
         return kwargs
 
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["sistema_contable_id"] = self.kwargs["sistema_contable_id"]
+        contexto["sistema_contable"] = self.get_sistema_contable()
+        return contexto
+
 
 class MapeoCuentaListView(ListView):
     template_name = "cuentas/mapeo_list.html"
@@ -53,12 +61,14 @@ class MapeoCuentaListView(ListView):
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)
         contexto["sistema_contable_id"] = self.kwargs["sistema_contable_id"]
+        contexto["sistema_contable"] = get_object_or_404(SistemaContable, pk=self.kwargs["sistema_contable_id"])
         return contexto
 
 
 class MapeoCuentaCreateView(_SistemaContableEnUrlMixin, CreateView):
     form_class = MapeoCuentaForm
     template_name = "cuentas/mapeo_form.html"
+    extra_context = {"titulo": "Nuevo mapeo de cuenta"}
 
     def get_success_url(self):
         return reverse("cuentas:mapeo_lista", args=[self.kwargs["sistema_contable_id"]])
@@ -67,6 +77,7 @@ class MapeoCuentaCreateView(_SistemaContableEnUrlMixin, CreateView):
 class MapeoCuentaUpdateView(_SistemaContableEnUrlMixin, UpdateView):
     form_class = MapeoCuentaForm
     template_name = "cuentas/mapeo_form.html"
+    extra_context = {"titulo": "Editar mapeo de cuenta"}
 
     def get_queryset(self):
         # Acotado al sistema contable de la URL: así no se puede editar un mapeo
@@ -87,12 +98,14 @@ class CuentaDiferenciaListView(ListView):
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)
         contexto["sistema_contable_id"] = self.kwargs["sistema_contable_id"]
+        contexto["sistema_contable"] = get_object_or_404(SistemaContable, pk=self.kwargs["sistema_contable_id"])
         return contexto
 
 
 class CuentaDiferenciaCreateView(_SistemaContableEnUrlMixin, CreateView):
     form_class = CuentaDiferenciaForm
     template_name = "cuentas/diferencia_form.html"
+    extra_context = {"titulo": "Nueva cuenta de diferencia"}
 
     def get_success_url(self):
         return reverse("cuentas:diferencia_lista", args=[self.kwargs["sistema_contable_id"]])
@@ -101,6 +114,7 @@ class CuentaDiferenciaCreateView(_SistemaContableEnUrlMixin, CreateView):
 class CuentaDiferenciaUpdateView(_SistemaContableEnUrlMixin, UpdateView):
     form_class = CuentaDiferenciaForm
     template_name = "cuentas/diferencia_form.html"
+    extra_context = {"titulo": "Editar cuenta de diferencia"}
 
     def get_queryset(self):
         return CuentaDiferencia.objects.filter(sistema_contable_id=self.kwargs["sistema_contable_id"])

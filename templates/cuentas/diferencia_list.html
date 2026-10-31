@@ -1,15 +1,23 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Cuentas de Diferencia</h1>
-<p><a href="{% url 'cuentas:diferencia_nuevo' sistema_contable_id %}">+ Nuevo</a></p>
-<ul>
+<p class="mb-1"><a href="{% url 'configuracion:sistema_contable_lista' %}">&larr; Sistemas contables</a></p>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Cuentas de diferencia — {{ sistema_contable }}</h1>
+  <a href="{% url 'cuentas:diferencia_nuevo' sistema_contable_id %}" class="btn btn-primary">+ Nuevo</a>
+</div>
+
+<ul class="lista-registros">
   {% for diferencia in diferencias %}
     <li>
-      {{ diferencia.tipo_nomina }} &rarr; {{ diferencia.cuenta_contable_codigo }}
-      <a href="{% url 'cuentas:diferencia_editar' sistema_contable_id diferencia.pk %}">Editar</a>
+      <div>
+        {{ diferencia.tipo_nomina }} &rarr; <span class="mono">{{ diferencia.cuenta_contable_codigo }}</span>
+      </div>
+      <div class="registro-acciones">
+        <a href="{% url 'cuentas:diferencia_editar' sistema_contable_id diferencia.pk %}">Editar</a>
+      </div>
     </li>
   {% empty %}
-    <li>No hay cuentas de diferencia configuradas para este sistema contable.</li>
+    <li class="vacio">No hay cuentas de diferencia configuradas para este sistema contable.</li>
   {% endfor %}
 </ul>
 {% endblock %}

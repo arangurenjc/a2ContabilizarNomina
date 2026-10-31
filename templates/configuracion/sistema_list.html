@@ -1,19 +1,27 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ titulo|default:"Sistemas" }}</h1>
-<p><a href="{{ url_nuevo }}">+ Nuevo</a></p>
-<ul>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">{{ titulo|default:"Sistemas" }}</h1>
+  <a href="{{ url_nuevo }}" class="btn btn-primary">+ Nuevo</a>
+</div>
+
+<ul class="lista-registros">
   {% for sistema in sistemas %}
     <li>
-      {{ sistema.codigo }} — {{ sistema.nombre }}
-      <a href="{% url url_editar sistema.pk %}">Editar</a>
-      {% if es_contable %}
-        | <a href="{% url 'cuentas:mapeo_lista' sistema.pk %}">Mapeo de cuentas</a>
-        | <a href="{% url 'cuentas:diferencia_lista' sistema.pk %}">Cuentas de diferencia</a>
-      {% endif %}
+      <div>
+        <span class="registro-codigo">{{ sistema.codigo }}</span>
+        {{ sistema.nombre }}
+      </div>
+      <div class="registro-acciones">
+        {% if es_contable %}
+          <a href="{% url 'cuentas:mapeo_lista' sistema.pk %}">Mapeo de cuentas</a>
+          <a href="{% url 'cuentas:diferencia_lista' sistema.pk %}">Cuentas de diferencia</a>
+        {% endif %}
+        <a href="{% url url_editar sistema.pk %}">Editar</a>
+      </div>
     </li>
   {% empty %}
-    <li>No hay sistemas configurados.</li>
+    <li class="vacio">No hay sistemas configurados.</li>
   {% endfor %}
 </ul>
 {% endblock %}
