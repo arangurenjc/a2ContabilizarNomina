@@ -93,7 +93,10 @@ class MapeoCuentaViewTests(TestCase):
 
     def _primera_cuenta(self, data_dir):
         from cuentas.catalogo import listar_cuentas
-        return listar_cuentas(data_dir)[0]["codigo"]
+        # Solo las cuentas de nivel 6 (`seleccionable`, columna MOVIMIENTO) son
+        # válidas como choice del campo — las de nivel 1-5 se muestran en el
+        # buscador pero el ChoiceField ya no las acepta.
+        return next(c["codigo"] for c in listar_cuentas(data_dir) if c["seleccionable"])
 
 
 class EdicionViewTests(TestCase):
@@ -117,7 +120,9 @@ class EdicionViewTests(TestCase):
 
     def _cuentas(self):
         from cuentas.catalogo import listar_cuentas
-        return [c["codigo"] for c in listar_cuentas(self.data_dir)]
+        # Solo cuentas de nivel 6 (seleccionables): son las únicas que el
+        # ChoiceField de MapeoCuentaForm/CuentaDiferenciaForm acepta.
+        return [c["codigo"] for c in listar_cuentas(self.data_dir) if c["seleccionable"]]
 
     def test_editar_tipo_nomina(self):
         respuesta = self.client.post(

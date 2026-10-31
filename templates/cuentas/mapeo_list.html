@@ -10,23 +10,33 @@
 <ul class="lista-registros">
   {% for grupo in grupos_concepto %}
     <li class="concepto-grupo">
-      <div class="concepto-grupo-header">
+      <button
+        type="button"
+        class="concepto-grupo-header"
+        data-bs-toggle="collapse"
+        data-bs-target="#grupo-{{ forloop.counter }}"
+        aria-expanded="false"
+      >
+        <span class="concepto-grupo-chevron">&rsaquo;</span>
         <span class="mono registro-codigo">{{ grupo.grouper }}</span>
         {{ grupo.list.0.concepto_descripcion }}
+        <span class="concepto-grupo-contador text-body-secondary">({{ grupo.list|length }})</span>
+      </button>
+      <div class="collapse" id="grupo-{{ forloop.counter }}">
+        <ul class="distribucion-cuentas">
+          {% for mapeo in grupo.list %}
+            <li>
+              <div>
+                <span class="bucket-label">{{ mapeo.tipo_centro_costo }}</span>
+                &rarr; <span class="mono">{{ mapeo.cuenta_contable_codigo }}</span>
+              </div>
+              <div class="registro-acciones">
+                <a href="{% url 'cuentas:mapeo_editar' sistema_contable_id mapeo.pk %}">Editar</a>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
       </div>
-      <ul class="distribucion-cuentas">
-        {% for mapeo in grupo.list %}
-          <li>
-            <div>
-              <span class="bucket-label">{{ mapeo.tipo_centro_costo }}</span>
-              &rarr; <span class="mono">{{ mapeo.cuenta_contable_codigo }}</span>
-            </div>
-            <div class="registro-acciones">
-              <a href="{% url 'cuentas:mapeo_editar' sistema_contable_id mapeo.pk %}">Editar</a>
-            </div>
-          </li>
-        {% endfor %}
-      </ul>
     </li>
   {% empty %}
     <li class="vacio">No hay mapeos configurados para este sistema contable.</li>

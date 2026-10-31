@@ -51,13 +51,23 @@ document.addEventListener("DOMContentLoaded", function () {
         listaResultados.appendChild(vacio);
       } else {
         resultados.slice(0, 30).forEach(function (cuenta) {
+          // Las cuentas de nivel 1-5 (de mayor/agrupadoras, `seleccionable`
+          // falso) se muestran para dar contexto de la jerarquía, pero no se
+          // pueden elegir: solo las de nivel 6 (la columna MOVIMIENTO del
+          // plan de cuentas) reciben asientos directamente.
           var item = document.createElement("button");
           item.type = "button";
-          item.className = "list-group-item list-group-item-action";
           item.textContent = textoVisible(cuenta);
-          item.addEventListener("click", function () {
-            seleccionar(cuenta);
-          });
+          if (cuenta.seleccionable) {
+            item.className = "list-group-item list-group-item-action";
+            item.addEventListener("click", function () {
+              seleccionar(cuenta);
+            });
+          } else {
+            item.disabled = true;
+            item.className = "list-group-item cuenta-no-seleccionable";
+            item.title = "Cuenta de nivel superior: no puede recibir asientos directamente";
+          }
           listaResultados.appendChild(item);
         });
       }

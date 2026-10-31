@@ -292,6 +292,16 @@ h1, h2, h3 {
   color: var(--color-primary);
 }
 
+/* Cuentas de nivel 1-5: visibles para dar contexto de la jerarquía, pero no
+   se pueden elegir (solo las de nivel 6 reciben asientos directamente). */
+.buscador-resultados .cuenta-no-seleccionable {
+  color: var(--color-ink-muted);
+  background-color: var(--color-bg);
+  font-style: italic;
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+
 /* ===== Mapeo de cuentas agrupado por concepto ===== */
 .concepto-grupo {
   display: block !important;
@@ -302,10 +312,36 @@ h1, h2, h3 {
   display: flex;
   align-items: baseline;
   gap: 0.6rem;
+  width: 100%;
   padding: 0.75rem 1.1rem;
   background-color: var(--color-bg);
+  border: none;
   border-bottom: 1px solid var(--color-border);
+  font-family: inherit;
+  font-size: 1rem;
   font-weight: 500;
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.concepto-grupo-header:hover {
+  background-color: #eef1f4;
+}
+
+.concepto-grupo-chevron {
+  display: inline-block;
+  transition: transform 0.15s ease;
+  color: var(--color-ink-muted);
+}
+
+.concepto-grupo-header[aria-expanded="true"] .concepto-grupo-chevron {
+  transform: rotate(90deg);
+}
+
+.concepto-grupo-contador {
+  font-size: 0.8125rem;
+  margin-left: auto;
 }
 
 .distribucion-cuentas {

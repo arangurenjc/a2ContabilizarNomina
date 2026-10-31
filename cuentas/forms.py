@@ -22,11 +22,17 @@ class MapeoCuentaForm(forms.ModelForm):
         # El campo sigue validando contra el catálogo real (ChoiceField), pero
         # se oculta: la selección real la hace el buscador en JS
         # (static/js/buscador-cuentas.js), que escribe el código elegido en este
-        # input oculto. `cuentas_lista` queda disponible para que el template lo
-        # vuelque como JSON (vía json_script) y el buscador filtre en el cliente.
+        # input oculto. `cuentas_lista` lleva el catálogo COMPLETO (para que el
+        # buscador también pueda mostrar, sin poder seleccionarlas, las cuentas
+        # de nivel 1-5); las choices del campo solo incluyen las de nivel 6
+        # (`seleccionable=True`, columna MOVIMIENTO), así que aunque alguien
+        # evada el JS y envíe un código de nivel superior, la validación del
+        # propio ChoiceField lo rechaza del lado del servidor.
         self.cuentas_lista = cuentas
         self.fields["cuenta_contable_codigo"] = forms.ChoiceField(
-            choices=[(c["codigo"], f"{c['codigo']} - {c['descripcion']}") for c in cuentas],
+            choices=[
+                (c["codigo"], f"{c['codigo']} - {c['descripcion']}") for c in cuentas if c["seleccionable"]
+            ],
             widget=forms.HiddenInput(),
         )
 
@@ -42,6 +48,8 @@ class CuentaDiferenciaForm(forms.ModelForm):
         cuentas = listar_cuentas(sistema_contable.ruta_carpeta_trabajo, sistema_contable.dsn_odbc)
         self.cuentas_lista = cuentas
         self.fields["cuenta_contable_codigo"] = forms.ChoiceField(
-            choices=[(c["codigo"], f"{c['codigo']} - {c['descripcion']}") for c in cuentas],
+            choices=[
+                (c["codigo"], f"{c['codigo']} - {c['descripcion']}") for c in cuentas if c["seleccionable"]
+            ],
             widget=forms.HiddenInput(),
         )
