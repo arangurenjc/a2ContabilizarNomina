@@ -104,3 +104,33 @@ class NavegacionTests(TestCase):
         self.assertContains(respuesta, reverse("configuracion:sistema_contable_editar", args=[sistema.pk]))
         self.assertContains(respuesta, reverse("cuentas:mapeo_lista", args=[sistema.pk]))
         self.assertContains(respuesta, reverse("cuentas:diferencia_lista", args=[sistema.pk]))
+
+
+class ExplorarCarpetasTests(TestCase):
+    """
+    El explorador corre en el SERVIDOR (no puede ser un selector nativo del
+    navegador: ningún sitio puede abrir ese diálogo y obtener una ruta real
+    por seguridad), así que esto prueba que lista directorios reales del
+    disco donde corre la app.
+    """
+
+    def test_sin_ruta_lista_unidades_disponibles(self):
+        respuesta = self.client.get(reverse("configuracion:explorar_carpetas"))
+        self.assertEqual(respuesta.status_code, 200)
+        # La unidad donde vive el repo siempre debe aparecer en el listado.
+        self.assertContains(respuesta, "R:\\")
+
+    def test_con_ruta_real_lista_sus_subcarpetas(self):
+        from pathlib import Path
+        data_dir = str(Path(__file__).resolve().parents[1])
+        respuesta = self.client.get(reverse("configuracion:explorar_carpetas"), {"ruta": data_dir})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "DATA")
+        self.assertContains(respuesta, "Subir un nivel")
+
+    def test_ruta_inexistente_muestra_error_sin_reventar(self):
+        respuesta = self.client.get(
+            reverse("configuracion:explorar_carpetas"), {"ruta": r"R:\esta_carpeta_no_existe_123"}
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "no existe")

@@ -1,3 +1,7 @@
+import ctypes
+import os
+
+from django.shortcuts import render
 from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, ListView, UpdateView
 
@@ -68,3 +72,59 @@ class SistemaContableUpdateView(UpdateView):
     template_name = "configuracion/sistema_form.html"
     success_url = reverse_lazy("configuracion:sistema_contable_lista")
     extra_context = {"titulo": "Editar sistema contable"}
+
+
+def explorar_carpetas(request):
+    """
+    Explorador de carpetas del SERVIDOR (no del navegador del usuario): un
+    navegador no puede abrir el selector nativo del sistema operativo y
+    devolver una ruta de archivo real por razones de seguridad, así que esto
+    deja que el propio servidor -que sí tiene acceso al disco donde viven las
+    carpetas DATA de a2- liste directorios para elegir uno, sin tener que
+    escribir la ruta a mano (aunque siempre se puede).
+    """
+    ruta = request.GET.get("ruta", "").strip()
+    error = None
+    entradas = []
+    carpeta_padre = None
+
+    if not ruta:
+        # Sin ruta: mostrar las unidades disponibles (ej. C:\, R:\).
+        # Ojo: NO usar os.path.exists("X:\\") letra por letra — en una unidad
+        # removible sin medio (CD/DVD vacío) o una unidad de red desconectada,
+        # Windows puede tardar mucho (o colgarse) intentando acceder al
+        # dispositivo. GetLogicalDrives() solo lee un bitmask del sistema, sin
+        # tocar ningún dispositivo.
+        mascara = ctypes.windll.kernel32.GetLogicalDrives()
+        entradas = [
+            {"nombre": f"{letra}:\\", "ruta": f"{letra}:\\"}
+            for i, letra in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+            if mascara & (1 << i)
+        ]
+    else:
+        ruta_normalizada = os.path.normpath(ruta)
+        if not os.path.isdir(ruta_normalizada):
+            error = "Esa carpeta no existe o no se puede leer."
+            ruta = ruta_normalizada
+        else:
+            ruta = ruta_normalizada
+            try:
+                subcarpetas = sorted(
+                    nombre for nombre in os.listdir(ruta)
+                    if os.path.isdir(os.path.join(ruta, nombre))
+                )
+                entradas = [{"nombre": nombre, "ruta": os.path.join(ruta, nombre)} for nombre in subcarpetas]
+            except PermissionError:
+                error = "No se tiene permiso para leer el contenido de esta carpeta."
+
+            # Subir un nivel: desde la raíz de una unidad ("C:\") se vuelve al
+            # listado de unidades; si no, al directorio padre normal.
+            sin_barra = ruta.rstrip("\\/")
+            carpeta_padre = "" if len(sin_barra) <= 2 else os.path.dirname(ruta)
+
+    return render(request, "configuracion/_explorador_carpetas.html", {
+        "ruta_actual": ruta,
+        "entradas": entradas,
+        "carpeta_padre": carpeta_padre,
+        "error": error,
+    })

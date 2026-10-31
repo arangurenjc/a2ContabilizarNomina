@@ -11,4 +11,5 @@ urlpatterns = [
     path("contable/", views.SistemaContableListView.as_view(), name="sistema_contable_lista"),
     path("contable/nuevo/", views.SistemaContableCreateView.as_view(), name="sistema_contable_nuevo"),
     path("contable/<int:pk>/editar/", views.SistemaContableUpdateView.as_view(), name="sistema_contable_editar"),
+    path("explorar-carpetas/", views.explorar_carpetas, name="explorar_carpetas"),
 ]

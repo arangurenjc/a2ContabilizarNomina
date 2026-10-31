@@ -31,7 +31,28 @@
 <main class="container main-content">
 {% block content %}{% endblock %}
 </main>
+
+{# Modal reutilizable del explorador de carpetas del servidor (ver
+   static/js/explorador-carpetas.js). Vive acá, no en cada formulario, porque
+   el script lo usa desde cualquier página que tenga un input de ruta. #}
+<div class="modal fade" id="modalExplorador" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Elegir carpeta</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body" id="explorador-contenido"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btn-usar-carpeta">Usar esta carpeta</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'js/explorador-carpetas.js' %}"></script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>
