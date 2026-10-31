@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load l10n %}
 {% block content %}
-<h1 class="h3 mb-3">Ver preliminar</h1>
+<h1 class="h3 mb-3 no-imprimir">Ver preliminar</h1>
 
-<div class="panel mb-4">
+<div class="panel mb-4 no-imprimir">
   <form method="get" class="row gy-3 align-items-end">
     <div class="col-sm-3">{{ form.periodo.label_tag }}{{ form.periodo }}</div>
     <div class="col-sm-3">{{ form.tipo_nomina.label_tag }}{{ form.tipo_nomina }}</div>
@@ -31,13 +31,38 @@
 {% endif %}
 
 {% if resumen %}
+  {% comment %}
+  Encabezado que solo aparece en el papel (ver @media print en app.css): en
+  pantalla esta información ya está en el formulario de filtros de arriba,
+  pero ese formulario se oculta al imprimir, así que el documento impreso
+  necesita decir por su cuenta a qué corresponde.
+  {% endcomment %}
+  <div class="solo-imprimir mb-3">
+    <h1 class="h4 mb-1">Asiento contable de nómina — vista preliminar</h1>
+    <p class="mb-0">
+      Periodo: {{ form.cleaned_data.periodo }} &middot;
+      Tipo de nómina: {{ form.cleaned_data.tipo_nomina }} &middot;
+      Sistema contable: {{ form.cleaned_data.sistema_contable }} &middot;
+      Impreso: {% now "d/m/Y H:i" %}
+    </p>
+  </div>
+
   <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
       {% if resumen.cuadra %}
         <span class="badge-cuadra">Asiento balanceado</span>
       {% endif %}
     </div>
-    <a href="{% url 'procesos:preliminar_excel' %}?{{ request.GET.urlencode }}" class="btn btn-outline-secondary btn-sm">Exportar a Excel</a>
+    <div class="d-flex gap-2 no-imprimir">
+      <a href="{% url 'procesos:preliminar_excel' %}?{{ request.GET.urlencode }}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2">
+        <span class="icono-btn">{% include "icons/excel.html" %}</span>
+        Exportar a Excel
+      </a>
+      <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2" id="btn-imprimir-preliminar">
+        <span class="icono-btn">{% include "icons/imprimir.html" %}</span>
+        Imprimir
+      </button>
+    </div>
   </div>
 
   {% if resumen.pendientes %}
@@ -79,7 +104,7 @@
   se está grabando dinero.
   {% endcomment %}
   {% if not resumen.pendientes and not errores_distribucion and resumen.lineas %}
-    <div class="panel mt-4" style="max-width: 460px;">
+    <div class="panel mt-4 no-imprimir" style="max-width: 460px;">
       <h2 class="h5 mb-3">Grabar asiento</h2>
       <form method="post" action="{% url 'procesos:grabar' %}">
         {% csrf_token %}
@@ -106,4 +131,20 @@
     </div>
   {% endif %}
 {% endif %}
+{% endblock %}
+{% block extra_js %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    var botonImprimir = document.getElementById("btn-imprimir-preliminar");
+    if (botonImprimir) {
+      // Impresión nativa del navegador: el resultado en papel lo controla
+      // la regla @media print de app.css (oculta el menú, los filtros y los
+      // botones; muestra el encabezado .solo-imprimir con periodo/tipo de
+      // nómina/sistema contable que en pantalla no hace falta repetir).
+      botonImprimir.addEventListener("click", function () {
+        window.print();
+      });
+    }
+  });
+</script>
 {% endblock %}

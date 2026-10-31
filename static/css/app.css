@@ -513,3 +513,65 @@ h1, h2, h3 {
   margin-left: 0.9rem;
   font-size: 0.9rem;
 }
+
+/* ===== Ícono dentro de un botón (Exportar a Excel, Imprimir, etc.) — misma
+   idea que .app-sidebar-icon del menú lateral (un <svg stroke="currentColor">
+   que toma el color del texto del botón solo), pero de tamaño más chico para
+   acomodarse a un btn-sm. ===== */
+.icono-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.icono-btn svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* ===== Impresión =====
+   Oculta todo lo que es navegación/controles de la pantalla y deja solo el
+   contenido del asiento (tabla + encabezado propio del papel). `.no-imprimir`
+   es la clase genérica para "esto no debe salir impreso"; `.solo-imprimir` es
+   lo opuesto: contenido que solo tiene sentido en el papel (está oculto en
+   pantalla porque ya se ve en los filtros/controles de arriba). */
+.solo-imprimir {
+  display: none;
+}
+
+@media print {
+  .app-topbar,
+  .app-sidebar,
+  .no-imprimir {
+    display: none !important;
+  }
+
+  .app-layout {
+    display: block;
+    min-height: 0;
+  }
+
+  .app-content {
+    padding: 0;
+  }
+
+  .solo-imprimir {
+    display: block;
+  }
+
+  body {
+    background-color: #ffffff;
+  }
+
+  .panel {
+    border: none;
+    padding: 0;
+  }
+
+  .table-ledger th {
+    color: var(--color-ink);
+  }
+}
