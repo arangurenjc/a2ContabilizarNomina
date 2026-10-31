@@ -1,9 +1,15 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Mapeo de Cuentas</h1>
+<p><a href="{% url 'cuentas:mapeo_nuevo' sistema_contable_id %}">+ Nuevo</a></p>
 <ul>
   {% for mapeo in mapeos %}
-    <li>{{ mapeo.concepto_codigo }} — {{ mapeo.concepto_descripcion }} ({{ mapeo.tipo_centro_costo }}) &rarr; {{ mapeo.cuenta_contable_codigo }}</li>
+    <li>
+      {{ mapeo.concepto_codigo }} — {{ mapeo.concepto_descripcion }} ({{ mapeo.tipo_centro_costo }}) &rarr; {{ mapeo.cuenta_contable_codigo }}
+      <a href="{% url 'cuentas:mapeo_editar' sistema_contable_id mapeo.pk %}">Editar</a>
+    </li>
+  {% empty %}
+    <li>No hay mapeos configurados para este sistema contable.</li>
   {% endfor %}
 </ul>
 {% endblock %}

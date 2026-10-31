@@ -86,6 +86,25 @@ class ValidarPorcentajesTests(unittest.TestCase):
         ]
         self.assertEqual(validar_porcentajes_distribucion(prenomina, distribucion), [])
 
+    def test_detecta_porcentaje_individual_fuera_de_rango_aunque_sume_100(self):
+        # -20 + 120 = 100: la validación por suma lo dejaba pasar, pero el bucket
+        # negativo produciría una línea con monto_debito negativo en el asiento.
+        prenomina = [{"FPN_TIPO": 0, "FPN_CONCEPTO": "001", "FPN_INTEGRANTE": "V004", "FPN_MONTO": 1000}]
+        distribucion = [
+            {"FNM_CONSTANTE": "XPOPE", "FNM_INTEGRANTE": "V004", "FNM_VALORDEFECTO": -20},
+            {"FNM_CONSTANTE": "XPADM", "FNM_INTEGRANTE": "V004", "FNM_VALORDEFECTO": 120},
+        ]
+        self.assertAlmostEqual(sum(f["FNM_VALORDEFECTO"] for f in distribucion), 100.0)
+        self.assertEqual(validar_porcentajes_distribucion(prenomina, distribucion), ["V004"])
+
+    def test_porcentajes_en_los_limites_0_y_100_son_validos(self):
+        prenomina = [{"FPN_TIPO": 0, "FPN_CONCEPTO": "001", "FPN_INTEGRANTE": "V005", "FPN_MONTO": 1000}]
+        distribucion = [
+            {"FNM_CONSTANTE": "XPOPE", "FNM_INTEGRANTE": "V005", "FNM_VALORDEFECTO": 100},
+            {"FNM_CONSTANTE": "XPADM", "FNM_INTEGRANTE": "V005", "FNM_VALORDEFECTO": 0},
+        ]
+        self.assertEqual(validar_porcentajes_distribucion(prenomina, distribucion), [])
+
     def test_constante_no_reconocida_se_ignora_en_validacion(self):
         prenomina = [{"FPN_TIPO": 0, "FPN_CONCEPTO": "001", "FPN_INTEGRANTE": "V001", "FPN_MONTO": 1000}]
         distribucion_con_constante_extra = DISTRIBUCION + [

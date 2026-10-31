@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.generic import DetailView, ListView
 
+from cuentas.catalogo import listar_cuentas
 from dbisam.conexion import conectar
 from nomina.calculo import calcular_resumen, validar_porcentajes_distribucion
 from nomina.escritura import grabar_asiento
@@ -14,6 +15,11 @@ from nomina.resumen import construir_resumen
 from procesos.excel import generar_excel
 from procesos.forms import GrabarForm, PreliminarForm
 from procesos.models import CorridaNomina, CorridaNominaDetalle
+
+# Margen al comparar los totales recalculados contra los que el usuario vio en
+# el preliminar (los montos se manejan como float y ya vienen redondeados a 2
+# decimales, así que cualquier diferencia real es mayor que esto).
+TOLERANCIA_TOTALES = 0.01
 
 
 def calcular_resumen_corrida(tipo_nomina, sistema_contable):
@@ -29,7 +35,34 @@ def calcular_resumen_corrida(tipo_nomina, sistema_contable):
     errores_distribucion = validar_porcentajes_distribucion(prenomina, distribucion)
     lineas_calculo = calcular_resumen(conceptos, prenomina, distribucion)
     resumen = construir_resumen(lineas_calculo, sistema_contable, tipo_nomina)
+
+    if not resumen.pendientes:
+        _validar_cuentas_contra_catalogo(resumen, sistema_contable)
+
     return resumen, errores_distribucion
+
+
+def _validar_cuentas_contra_catalogo(resumen, sistema_contable):
+    """
+    Revalida los códigos de cuenta del asiento contra el catálogo vivo
+    (a2CCuentas) de la carpeta de trabajo del sistema contable.
+
+    Un `MapeoCuenta` (o la `CuentaDiferencia`) puede apuntar a una cuenta que ya
+    no existe: fue eliminada o renombrada en el sistema contable después de
+    configurar el mapeo. DBISAM no tiene restricción de clave externa acá, así
+    que sin esta revisión el asiento se graba con un código de cuenta colgante
+    y sin ningún error.
+    """
+    codigos_validos = {
+        cuenta["codigo"] for cuenta in listar_cuentas(sistema_contable.ruta_carpeta_trabajo, sistema_contable.dsn_odbc)
+    }
+    ya_reportados = set()
+    for linea in resumen.lineas:
+        codigo = linea.cuenta_contable_codigo
+        if codigo in codigos_validos or codigo in ya_reportados:
+            continue
+        ya_reportados.add(codigo)
+        resumen.pendientes.append(f"La cuenta {codigo} ya no existe en el catálogo contable")
 
 
 def preliminar(request):
@@ -64,12 +97,41 @@ def grabar(request):
     numero = form.cleaned_data["numero"]
 
     resumen, errores_distribucion = calcular_resumen_corrida(tipo_nomina, sistema_contable)
-    if errores_distribucion or not resumen.cuadra:
+
+    def reenviar_al_preliminar():
         return render(request, "procesos/preliminar.html", {
             "form": form, "resumen": resumen, "errores_distribucion": errores_distribucion,
         })
 
+    if errores_distribucion or not resumen.cuadra or not resumen.lineas:
+        return reenviar_al_preliminar()
+
+    # Time-of-check/time-of-use: el resumen se acaba de recalcular desde
+    # `a2Prenomina` en vivo, que se sobrescribe en cada corrida de nómina. Si los
+    # totales ya no son los que el usuario aprobó en el preliminar, no se graba.
+    if (
+        abs(resumen.total_debito - form.cleaned_data["total_debito_previsualizado"]) > TOLERANCIA_TOTALES
+        or abs(resumen.total_credito - form.cleaned_data["total_credito_previsualizado"]) > TOLERANCIA_TOTALES
+    ):
+        form.add_error(None, "Los montos cambiaron desde la vista previa — revise de nuevo antes de grabar")
+        return reenviar_al_preliminar()
+
     conn = conectar(sistema_contable.ruta_carpeta_exportacion, sistema_contable.dsn_odbc, autocommit=False)
+    try:
+        # NUMERO es la clave primaria de a2ContabDiario: reusar un número ya
+        # existente hace fallar el INSERT con un error crudo del driver (500 sin
+        # explicación para el usuario). Se verifica antes para poder devolverlo
+        # como error del formulario.
+        cur = conn.cursor()
+        cur.execute("SELECT COUNT(*) FROM a2ContabDiario WHERE NUMERO = ?", numero)
+        if cur.fetchone()[0] > 0:
+            conn.close()
+            form.add_error("numero", "Ya existe un comprobante con ese número")
+            return reenviar_al_preliminar()
+    except Exception:
+        conn.close()
+        raise
+
     try:
         numero_grabado = grabar_asiento(
             conn, numero, f"Nómina {tipo_nomina.nombre} periodo {periodo}", resumen.lineas, datetime.date.today(),

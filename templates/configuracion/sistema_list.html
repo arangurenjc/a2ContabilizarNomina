@@ -1,9 +1,19 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Sistemas</h1>
+<h1>{{ titulo|default:"Sistemas" }}</h1>
+<p><a href="{{ url_nuevo }}">+ Nuevo</a></p>
 <ul>
   {% for sistema in sistemas %}
-    <li>{{ sistema.codigo }} — {{ sistema.nombre }}</li>
+    <li>
+      {{ sistema.codigo }} — {{ sistema.nombre }}
+      <a href="{% url url_editar sistema.pk %}">Editar</a>
+      {% if es_contable %}
+        | <a href="{% url 'cuentas:mapeo_lista' sistema.pk %}">Mapeo de cuentas</a>
+        | <a href="{% url 'cuentas:diferencia_lista' sistema.pk %}">Cuentas de diferencia</a>
+      {% endif %}
+    </li>
+  {% empty %}
+    <li>No hay sistemas configurados.</li>
   {% endfor %}
 </ul>
 {% endblock %}

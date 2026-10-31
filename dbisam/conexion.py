@@ -25,10 +25,17 @@ def conectar(carpeta: str, dsn: str = "a2DATA", autocommit: bool = True) -> pyod
     # (ancho) que pyodbc usa por defecto para str en Python 3. Fijar esto acá,
     # una sola vez por conexión, evita tener que llamar cur.setinputsizes(...)
     # en cada INSERT/UPDATE/SELECT con parámetros de texto en todo el proyecto.
-    # setdecoding es la contraparte para lecturas: además de mantener
-    # consistencia con el encoding de escritura, evita que un mensaje de error
-    # del propio driver (que puede incluir texto con acentos) rompa con
-    # UnicodeDecodeError y oculte el error real de DBISAM.
+    # setdecoding es la contraparte para lecturas: mantiene la consistencia con
+    # el encoding de escritura al traer texto acentuado de los campos CHAR/VARCHAR.
+    #
+    # ADVERTENCIA: setdecoding solo afecta los DATOS de los result sets, NO los
+    # registros de diagnóstico del driver (los mensajes de error que pyodbc lee
+    # con SQLGetDiagRec para construir la excepción). Verificado en este equipo:
+    # el mismo error de DBISAM se decodifica igual con y sin estas llamadas. Si
+    # un mensaje de error del driver llega con bytes que pyodbc no puede
+    # decodificar, el resultado sigue siendo un UnicodeDecodeError que oculta el
+    # error real de DBISAM — es una limitación conocida y todavía sin resolver
+    # acá, no algo que estas líneas eviten.
     conn.setencoding(encoding="latin-1", ctype=pyodbc.SQL_CHAR)
     conn.setdecoding(pyodbc.SQL_CHAR, encoding="latin-1")
     conn.setdecoding(pyodbc.SQL_WCHAR, encoding="latin-1")

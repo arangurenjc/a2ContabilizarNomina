@@ -71,7 +71,6 @@ class CuentaDiferenciaTests(TestCase):
 
 class MapeoCuentaViewTests(TestCase):
     def test_crear_mapeo_elige_cuenta_del_catalogo(self):
-        import os
         from pathlib import Path
 
         data_dir = str(Path(__file__).resolve().parents[1] / "DATA")
@@ -85,7 +84,7 @@ class MapeoCuentaViewTests(TestCase):
                 "concepto_codigo": "001",
                 "concepto_descripcion": "Sueldo básico",
                 "tipo_centro_costo": "OPE",
-                "cuenta_contable_codigo": MapeoCuenta.objects.none() and "" or self._primera_cuenta(data_dir),
+                "cuenta_contable_codigo": self._primera_cuenta(data_dir),
                 "activo": "on",
             },
         )
@@ -95,3 +94,100 @@ class MapeoCuentaViewTests(TestCase):
     def _primera_cuenta(self, data_dir):
         from cuentas.catalogo import listar_cuentas
         return listar_cuentas(data_dir)[0]["codigo"]
+
+
+class EdicionViewTests(TestCase):
+    """
+    Las UniqueConstraint de estos tres modelos hacen que un mapeo equivocado no
+    se pueda corregir sin una vista de edición (antes solo existían ListView +
+    CreateView, así que la única salida era editar la base de datos a mano).
+    """
+
+    def setUp(self):
+        from pathlib import Path
+        self.data_dir = str(Path(__file__).resolve().parents[1] / "DATA")
+        self.sc = SistemaContable.objects.create(
+            codigo="USD", nombre="Contabilidad USD",
+            ruta_carpeta_trabajo=self.data_dir, ruta_carpeta_exportacion=self.data_dir, dsn_odbc="a2DATA",
+        )
+        self.sistema_nomina = crear_sistema_nomina()
+        self.tn = TipoNomina.objects.create(
+            codigo="EMPLEADOS", nombre="Empleados", sistema_nomina=self.sistema_nomina,
+        )
+
+    def _cuentas(self):
+        from cuentas.catalogo import listar_cuentas
+        return [c["codigo"] for c in listar_cuentas(self.data_dir)]
+
+    def test_editar_tipo_nomina(self):
+        respuesta = self.client.post(
+            reverse("cuentas:tiponomina_editar", args=[self.tn.pk]),
+            {"codigo": "EMPLEADOS", "nombre": "Empleados (corregido)", "sistema_nomina": self.sistema_nomina.pk,
+             "activo": "on"},
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        self.tn.refresh_from_db()
+        self.assertEqual(self.tn.nombre, "Empleados (corregido)")
+
+    def test_editar_mapeo_cambia_la_cuenta(self):
+        cuentas = self._cuentas()
+        mapeo = MapeoCuenta.objects.create(
+            sistema_contable=self.sc, concepto_codigo="10000", concepto_descripcion="Sueldo",
+            tipo_centro_costo="OPE", cuenta_contable_codigo=cuentas[0],
+        )
+        respuesta = self.client.post(
+            reverse("cuentas:mapeo_editar", args=[self.sc.pk, mapeo.pk]),
+            {"concepto_codigo": "10000", "concepto_descripcion": "Sueldo", "tipo_centro_costo": "OPE",
+             "cuenta_contable_codigo": cuentas[1], "activo": "on"},
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        mapeo.refresh_from_db()
+        self.assertEqual(mapeo.cuenta_contable_codigo, cuentas[1])
+        # Se corrigió el mapeo existente, no se creó un segundo (lo que violaría
+        # la UniqueConstraint).
+        self.assertEqual(MapeoCuenta.objects.count(), 1)
+
+    def test_editar_cuenta_diferencia(self):
+        cuentas = self._cuentas()
+        diferencia = CuentaDiferencia.objects.create(
+            sistema_contable=self.sc, tipo_nomina=self.tn, cuenta_contable_codigo=cuentas[0],
+        )
+        respuesta = self.client.post(
+            reverse("cuentas:diferencia_editar", args=[self.sc.pk, diferencia.pk]),
+            {"tipo_nomina": self.tn.pk, "cuenta_contable_codigo": cuentas[1]},
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        diferencia.refresh_from_db()
+        self.assertEqual(diferencia.cuenta_contable_codigo, cuentas[1])
+        self.assertEqual(CuentaDiferencia.objects.count(), 1)
+
+    def test_no_se_puede_editar_un_mapeo_de_otro_sistema_contable(self):
+        otro = crear_sistema_contable("VES")
+        mapeo = MapeoCuenta.objects.create(
+            sistema_contable=otro, concepto_codigo="10000", concepto_descripcion="Sueldo",
+            tipo_centro_costo="OPE", cuenta_contable_codigo="5101",
+        )
+        respuesta = self.client.get(reverse("cuentas:mapeo_editar", args=[self.sc.pk, mapeo.pk]))
+        self.assertEqual(respuesta.status_code, 404)
+
+    def test_listados_enlazan_nuevo_y_editar(self):
+        MapeoCuenta.objects.create(
+            sistema_contable=self.sc, concepto_codigo="10000", concepto_descripcion="Sueldo",
+            tipo_centro_costo="OPE", cuenta_contable_codigo="5101",
+        )
+        diferencia = CuentaDiferencia.objects.create(
+            sistema_contable=self.sc, tipo_nomina=self.tn, cuenta_contable_codigo="2101",
+        )
+        mapeo = MapeoCuenta.objects.get()
+
+        respuesta = self.client.get(reverse("cuentas:tiponomina_lista"))
+        self.assertContains(respuesta, reverse("cuentas:tiponomina_nuevo"))
+        self.assertContains(respuesta, reverse("cuentas:tiponomina_editar", args=[self.tn.pk]))
+
+        respuesta = self.client.get(reverse("cuentas:mapeo_lista", args=[self.sc.pk]))
+        self.assertContains(respuesta, reverse("cuentas:mapeo_nuevo", args=[self.sc.pk]))
+        self.assertContains(respuesta, reverse("cuentas:mapeo_editar", args=[self.sc.pk, mapeo.pk]))
+
+        respuesta = self.client.get(reverse("cuentas:diferencia_lista", args=[self.sc.pk]))
+        self.assertContains(respuesta, reverse("cuentas:diferencia_nuevo", args=[self.sc.pk]))
+        self.assertContains(respuesta, reverse("cuentas:diferencia_editar", args=[self.sc.pk, diferencia.pk]))

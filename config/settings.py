@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -20,7 +21,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-@s(21rp%f8^6h+ya8@clmoz^c0_9(nv5a5u)a@tqbuki80%!2!'
+# Se lee de la variable de entorno DJANGO_SECRET_KEY; el valor literal de abajo
+# es solo un fallback para desarrollo local (la app no usa auth ni sesiones hoy,
+# pero conviene no depender de una clave versionada en el repositorio).
+SECRET_KEY = os.environ.get(
+    "DJANGO_SECRET_KEY",
+    'django-insecure-@s(21rp%f8^6h+ya8@clmoz^c0_9(nv5a5u)a@tqbuki80%!2!',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False
@@ -41,6 +48,8 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.middleware.common.CommonMiddleware',
+    'django.middleware.csrf.CsrfViewMiddleware',
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -115,3 +124,49 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+# Logging
+# Con DEBUG = False, Django no muestra el traceback en la respuesta HTTP: sin
+# esta configuración, cualquier fallo de ODBC/DBISAM quedaría sin ninguna huella
+# en disco y sería imposible de diagnosticar para quien opere el servidor.
+# Se escribe a un archivo rotativo para que no crezca sin límite.
+
+LOGS_DIR = BASE_DIR / "logs"
+LOGS_DIR.mkdir(exist_ok=True)
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "detallado": {
+            "format": "{asctime} {levelname} {name} {process:d} {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "archivo": {
+            "level": "ERROR",
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": str(LOGS_DIR / "django.log"),
+            "maxBytes": 5 * 1024 * 1024,
+            "backupCount": 3,
+            "encoding": "utf-8",
+            "formatter": "detallado",
+        },
+    },
+    "loggers": {
+        # Excepciones no manejadas en las vistas (incluye los errores de
+        # pyodbc/DBISAM que hoy terminaban en una página 500 sin rastro).
+        "django.request": {
+            "handlers": ["archivo"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+        "django": {
+            "handlers": ["archivo"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+    },
+}

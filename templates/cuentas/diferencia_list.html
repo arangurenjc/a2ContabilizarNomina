@@ -1,9 +1,15 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Cuentas de Diferencia</h1>
+<p><a href="{% url 'cuentas:diferencia_nuevo' sistema_contable_id %}">+ Nuevo</a></p>
 <ul>
   {% for diferencia in diferencias %}
-    <li>{{ diferencia.tipo_nomina }} &rarr; {{ diferencia.cuenta_contable_codigo }}</li>
+    <li>
+      {{ diferencia.tipo_nomina }} &rarr; {{ diferencia.cuenta_contable_codigo }}
+      <a href="{% url 'cuentas:diferencia_editar' sistema_contable_id diferencia.pk %}">Editar</a>
+    </li>
+  {% empty %}
+    <li>No hay cuentas de diferencia configuradas para este sistema contable.</li>
   {% endfor %}
 </ul>
 {% endblock %}

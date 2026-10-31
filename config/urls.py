@@ -14,9 +14,13 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+from django.shortcuts import redirect
 from django.urls import include, path
 
 urlpatterns = [
+    # La raíz del sitio redirige a la pantalla principal (Preliminar), para que
+    # http://<servidor>:<puerto>/ no responda 404.
+    path("", lambda request: redirect("procesos:preliminar"), name="inicio"),
     path("configuracion/", include("configuracion.urls")),
     path("cuentas/", include("cuentas.urls")),
     path("procesos/", include("procesos.urls")),

@@ -67,3 +67,40 @@ class SistemaNominaViewTests(TestCase):
         )
         respuesta = self.client.get(reverse("configuracion:sistema_nomina_lista"))
         self.assertContains(respuesta, "Nómina Empleados")
+
+
+class NavegacionTests(TestCase):
+    def test_la_raiz_redirige_al_preliminar(self):
+        respuesta = self.client.get("/")
+        self.assertRedirects(respuesta, reverse("procesos:preliminar"), fetch_redirect_response=False)
+
+    def test_base_incluye_navegacion_global(self):
+        respuesta = self.client.get(reverse("configuracion:sistema_nomina_lista"))
+        for url in (
+            reverse("procesos:preliminar"),
+            reverse("procesos:historial"),
+            reverse("configuracion:sistema_nomina_lista"),
+            reverse("configuracion:sistema_contable_lista"),
+            reverse("cuentas:tiponomina_lista"),
+        ):
+            self.assertContains(respuesta, f'href="{url}"')
+
+    def test_listado_de_nomina_enlaza_nuevo_y_editar(self):
+        sistema = SistemaNomina.objects.create(
+            codigo="EMPLEADOS", nombre="Nómina Empleados",
+            ruta_carpeta_trabajo=r"C:\a2Nomina\Empleados\DATA", dsn_odbc="a2DATA",
+        )
+        respuesta = self.client.get(reverse("configuracion:sistema_nomina_lista"))
+        self.assertContains(respuesta, reverse("configuracion:sistema_nomina_nuevo"))
+        self.assertContains(respuesta, reverse("configuracion:sistema_nomina_editar", args=[sistema.pk]))
+
+    def test_listado_contable_enlaza_mapeo_y_diferencia_por_fila(self):
+        sistema = SistemaContable.objects.create(
+            codigo="USD", nombre="Contabilidad USD", ruta_carpeta_trabajo=r"C:\a2Contab\USD\DATA",
+            ruta_carpeta_exportacion=r"C:\a2Contab\USD\DATA\Export", dsn_odbc="a2DATA",
+        )
+        respuesta = self.client.get(reverse("configuracion:sistema_contable_lista"))
+        self.assertContains(respuesta, reverse("configuracion:sistema_contable_nuevo"))
+        self.assertContains(respuesta, reverse("configuracion:sistema_contable_editar", args=[sistema.pk]))
+        self.assertContains(respuesta, reverse("cuentas:mapeo_lista", args=[sistema.pk]))
+        self.assertContains(respuesta, reverse("cuentas:diferencia_lista", args=[sistema.pk]))

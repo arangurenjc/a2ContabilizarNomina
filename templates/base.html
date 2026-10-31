@@ -2,6 +2,16 @@
 <html lang="es">
 <head><meta charset="utf-8"><title>Asiento Contable de Nómina</title></head>
 <body>
+{% block nav %}
+<nav>
+  <a href="{% url 'procesos:preliminar' %}">Preliminar</a> |
+  <a href="{% url 'procesos:historial' %}">Historial</a> |
+  <a href="{% url 'configuracion:sistema_nomina_lista' %}">Sistemas de Nómina</a> |
+  <a href="{% url 'configuracion:sistema_contable_lista' %}">Sistemas Contables</a> |
+  <a href="{% url 'cuentas:tiponomina_lista' %}">Tipos de Nómina</a>
+</nav>
+<hr>
+{% endblock %}
 {% block content %}{% endblock %}
 </body>
 </html>

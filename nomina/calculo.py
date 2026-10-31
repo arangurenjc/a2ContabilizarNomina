@@ -82,11 +82,21 @@ def validar_porcentajes_distribucion(
 ) -> list[str]:
     trabajadores_con_pago = {fila["FPN_INTEGRANTE"] for fila in prenomina}
     totales: dict[str, float] = {trabajador: 0.0 for trabajador in trabajadores_con_pago}
+    # Un porcentaje individual fuera de [0, 100] es inválido aunque la suma dé
+    # 100 (p. ej. XPOPE = -20 + XPADM = 120): el bucket negativo produciría una
+    # línea con monto_debito negativo en el asiento.
+    fuera_de_rango: set[str] = set()
     for fila in distribucion:
         bucket = CONSTANTE_POR_BUCKET.get(fila["FNM_CONSTANTE"])
         if bucket is None:
             continue
         integrante = fila["FNM_INTEGRANTE"]
         if integrante in totales:
-            totales[integrante] += float(fila["FNM_VALORDEFECTO"])
-    return sorted(t for t, total in totales.items() if abs(total - 100.0) > tolerancia)
+            porcentaje = float(fila["FNM_VALORDEFECTO"])
+            totales[integrante] += porcentaje
+            if porcentaje < 0.0 or porcentaje > 100.0:
+                fuera_de_rango.add(integrante)
+    return sorted(
+        t for t, total in totales.items()
+        if abs(total - 100.0) > tolerancia or t in fuera_de_rango
+    )

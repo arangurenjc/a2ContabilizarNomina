@@ -6,22 +6,66 @@ from django.test import TestCase
 from django.urls import reverse
 
 from configuracion.models import SistemaContable, SistemaNomina
-from cuentas.models import MapeoCuenta, TipoNomina
+from cuentas.models import CuentaDiferencia, MapeoCuenta, TipoNomina
 from procesos.models import CorridaNomina
 
 DATA_DIR = str(Path(__file__).resolve().parents[1] / "DATA")
 
 
-def sembrar_sistemas():
+def sembrar_sistemas(carpeta=DATA_DIR):
     sistema_nomina = SistemaNomina.objects.create(
-        codigo="EMPLEADOS", nombre="Empleados", ruta_carpeta_trabajo=DATA_DIR, dsn_odbc="a2DATA",
+        codigo="EMPLEADOS", nombre="Empleados", ruta_carpeta_trabajo=carpeta, dsn_odbc="a2DATA",
     )
     sistema_contable = SistemaContable.objects.create(
-        codigo="USD", nombre="USD", ruta_carpeta_trabajo=DATA_DIR,
-        ruta_carpeta_exportacion=DATA_DIR, dsn_odbc="a2DATA",
+        codigo="USD", nombre="USD", ruta_carpeta_trabajo=carpeta,
+        ruta_carpeta_exportacion=carpeta, dsn_odbc="a2DATA",
     )
     tipo_nomina = TipoNomina.objects.create(codigo="EMPLEADOS", nombre="Empleados", sistema_nomina=sistema_nomina)
     return sistema_nomina, sistema_contable, tipo_nomina
+
+
+def pares_concepto_bucket(carpeta):
+    """
+    Devuelve los pares (concepto_codigo, tipo_centro_costo) que `calcular_resumen`
+    produce realmente contra la carpeta DBISAM dada.
+
+    Los códigos de concepto reales son de 5 dígitos ("10000", "10005", ...), no
+    "001": sembrar mapeos con códigos inventados deja el resumen lleno de
+    pendientes y hace que cualquier aserción sobre los totales no pruebe nada.
+    """
+    from dbisam.conexion import conectar
+    from nomina.calculo import calcular_resumen
+    from nomina.lectura import leer_conceptos, leer_distribucion, leer_prenomina
+
+    conn = conectar(carpeta, "a2DATA")
+    try:
+        conceptos = leer_conceptos(conn)
+        prenomina = leer_prenomina(conn)
+        distribucion = leer_distribucion(conn)
+    finally:
+        conn.close()
+    lineas_calculo = calcular_resumen(conceptos, prenomina, distribucion)
+    return {(linea.concepto_codigo, linea.tipo_centro_costo) for linea in lineas_calculo}
+
+
+def primera_cuenta(carpeta):
+    from cuentas.catalogo import listar_cuentas
+    return listar_cuentas(carpeta)[0]["codigo"]
+
+
+def sembrar_mapeos_reales(sistema_contable, tipo_nomina, carpeta, codigo_cuenta=None):
+    """Mapea cada par real de la corrida (y la cuenta de diferencia) a una cuenta."""
+    if codigo_cuenta is None:
+        codigo_cuenta = primera_cuenta(carpeta)
+    for concepto_codigo, tipo_centro_costo in pares_concepto_bucket(carpeta):
+        MapeoCuenta.objects.create(
+            sistema_contable=sistema_contable, concepto_codigo=concepto_codigo, concepto_descripcion="x",
+            tipo_centro_costo=tipo_centro_costo, cuenta_contable_codigo=codigo_cuenta,
+        )
+    CuentaDiferencia.objects.create(
+        sistema_contable=sistema_contable, tipo_nomina=tipo_nomina, cuenta_contable_codigo=codigo_cuenta,
+    )
+    return codigo_cuenta
 
 
 class PreliminarViewTests(TestCase):
@@ -34,21 +78,70 @@ class PreliminarViewTests(TestCase):
         })
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "sin cuenta configurada")
+        # Sin mapeos el asiento no es grabable: no debe haber botón de grabar.
+        self.assertNotContains(respuesta, "Grabar asiento")
 
     def test_preliminar_con_mapeos_calcula_totales(self):
         _, sistema_contable, tipo_nomina = sembrar_sistemas()
-        from cuentas.catalogo import listar_cuentas
-        from nomina.calculo import BUCKET_ADM, BUCKET_OPE
+        sembrar_mapeos_reales(sistema_contable, tipo_nomina, DATA_DIR)
 
-        cuentas_disponibles = listar_cuentas(DATA_DIR)
-        codigo_cuenta = cuentas_disponibles[0]["codigo"]
-        for bucket in (BUCKET_OPE, BUCKET_ADM, "CONSOLIDADO"):
-            MapeoCuenta.objects.create(
-                sistema_contable=sistema_contable, concepto_codigo="001", concepto_descripcion="x",
-                tipo_centro_costo=bucket, cuenta_contable_codigo=codigo_cuenta,
-            )
-        respuesta = self.client.get(reverse("procesos:preliminar"))
+        respuesta = self.client.get(reverse("procesos:preliminar"), {
+            "periodo": "2026-10",
+            "tipo_nomina": tipo_nomina.pk,
+            "sistema_contable": sistema_contable.pk,
+        })
         self.assertEqual(respuesta.status_code, 200)
+
+        resumen = respuesta.context["resumen"]
+        self.assertIsNotNone(resumen)
+        self.assertEqual(resumen.pendientes, [])
+        self.assertTrue(resumen.cuadra)
+        self.assertTrue(resumen.lineas)
+        # La línea de diferencia hace que el asiento cierre en cero.
+        self.assertAlmostEqual(resumen.total_debito, resumen.total_credito, places=2)
+        self.assertGreater(resumen.total_debito, 0.0)
+
+    def test_preliminar_grabable_muestra_el_formulario_de_grabar(self):
+        _, sistema_contable, tipo_nomina = sembrar_sistemas()
+        sembrar_mapeos_reales(sistema_contable, tipo_nomina, DATA_DIR)
+
+        respuesta = self.client.get(reverse("procesos:preliminar"), {
+            "periodo": "2026-10",
+            "tipo_nomina": tipo_nomina.pk,
+            "sistema_contable": sistema_contable.pk,
+        })
+        contenido = respuesta.content.decode("utf-8")
+        self.assertIn(reverse("procesos:grabar"), contenido)
+        self.assertIn("Grabar asiento", contenido)
+        self.assertIn("Número de comprobante", contenido)
+        self.assertIn("csrfmiddlewaretoken", contenido)
+        self.assertIn("total_debito_previsualizado", contenido)
+        self.assertIn("total_credito_previsualizado", contenido)
+
+    def test_cuenta_inexistente_en_el_catalogo_se_reporta_como_pendiente(self):
+        """
+        Un MapeoCuenta puede apuntar a una cuenta que ya fue eliminada/renombrada
+        en a2CCuentas. DBISAM no tiene clave externa acá, así que sin revalidar
+        contra el catálogo vivo el asiento se grabaría con una cuenta colgante.
+        """
+        from cuentas.catalogo import listar_cuentas
+
+        _, sistema_contable, tipo_nomina = sembrar_sistemas()
+        codigo_inexistente = "ZZZ-NO-EXISTE"
+        self.assertNotIn(codigo_inexistente, {c["codigo"] for c in listar_cuentas(DATA_DIR)})
+        sembrar_mapeos_reales(sistema_contable, tipo_nomina, DATA_DIR, codigo_cuenta=codigo_inexistente)
+
+        respuesta = self.client.get(reverse("procesos:preliminar"), {
+            "periodo": "2026-10",
+            "tipo_nomina": tipo_nomina.pk,
+            "sistema_contable": sistema_contable.pk,
+        })
+        resumen = respuesta.context["resumen"]
+        self.assertFalse(resumen.cuadra)
+        self.assertEqual(
+            resumen.pendientes, [f"La cuenta {codigo_inexistente} ya no existe en el catálogo contable"]
+        )
+        self.assertNotContains(respuesta, "Grabar asiento")
 
 
 class HistorialViewTests(TestCase):
@@ -74,56 +167,99 @@ class GrabarViewTests(TestCase):
     def tearDown(self):
         shutil.rmtree(self.carpeta_temporal, ignore_errors=True)
 
-    def test_grabar_crea_corrida_y_asiento_dbisam(self):
-        from cuentas.catalogo import listar_cuentas
-        from dbisam.conexion import conectar
-        from nomina.calculo import calcular_resumen
-        from nomina.lectura import leer_conceptos, leer_distribucion, leer_prenomina
+    def _sembrar_corrida_grabable(self):
+        """Siembra sistemas + mapeos reales sobre la copia temporal y devuelve el resumen."""
+        from procesos.views import calcular_resumen_corrida
 
-        sistema_nomina = SistemaNomina.objects.create(
-            codigo="EMPLEADOS", nombre="Empleados", ruta_carpeta_trabajo=self.carpeta_temporal, dsn_odbc="a2DATA",
-        )
-        sistema_contable = SistemaContable.objects.create(
-            codigo="USD", nombre="USD", ruta_carpeta_trabajo=self.carpeta_temporal,
-            ruta_carpeta_exportacion=self.carpeta_temporal, dsn_odbc="a2DATA",
-        )
-        tipo_nomina = TipoNomina.objects.create(codigo="EMPLEADOS", nombre="Empleados", sistema_nomina=sistema_nomina)
-        codigo_cuenta = listar_cuentas(self.carpeta_temporal)[0]["codigo"]
+        _, sistema_contable, tipo_nomina = sembrar_sistemas(self.carpeta_temporal)
+        sembrar_mapeos_reales(sistema_contable, tipo_nomina, self.carpeta_temporal)
+        resumen, errores = calcular_resumen_corrida(tipo_nomina, sistema_contable)
+        self.assertEqual(errores, [])
+        self.assertTrue(resumen.cuadra)
+        return sistema_contable, tipo_nomina, resumen
 
-        # NOTA: los códigos de concepto reales (leídos de a2Concepto, ej. "10000",
-        # "10005", ...) no son "001" — a diferencia del ejemplo del brief (y de
-        # PreliminarViewTests, que nunca verifica resumen.cuadra y por eso no lo
-        # nota), este test SÍ exige que el asiento cuadre para llegar a grabar en
-        # DBISAM, así que se mapea cada par (concepto, centro de costo) real que
-        # efectivamente produce calcular_resumen para esta DATA de prueba.
-        conn = conectar(self.carpeta_temporal, sistema_nomina.dsn_odbc)
-        try:
-            conceptos = leer_conceptos(conn)
-            prenomina = leer_prenomina(conn)
-            distribucion = leer_distribucion(conn)
-        finally:
-            conn.close()
-        lineas_calculo = calcular_resumen(conceptos, prenomina, distribucion)
-        pares_concepto_bucket = {(linea.concepto_codigo, linea.tipo_centro_costo) for linea in lineas_calculo}
-        for concepto_codigo, tipo_centro_costo in pares_concepto_bucket:
-            MapeoCuenta.objects.create(
-                sistema_contable=sistema_contable, concepto_codigo=concepto_codigo, concepto_descripcion="x",
-                tipo_centro_costo=tipo_centro_costo, cuenta_contable_codigo=codigo_cuenta,
-            )
-        from cuentas.models import CuentaDiferencia
-        CuentaDiferencia.objects.create(
-            sistema_contable=sistema_contable, tipo_nomina=tipo_nomina, cuenta_contable_codigo=codigo_cuenta,
-        )
-
-        respuesta = self.client.post(reverse("procesos:grabar"), {
+    def _datos_post(self, sistema_contable, tipo_nomina, resumen, numero, **sobrescribir):
+        datos = {
             "periodo": "2026-10",
             "tipo_nomina": tipo_nomina.pk,
             "sistema_contable": sistema_contable.pk,
-            "numero": "TEST100",
-        })
+            "numero": numero,
+            "total_debito_previsualizado": resumen.total_debito,
+            "total_credito_previsualizado": resumen.total_credito,
+        }
+        datos.update(sobrescribir)
+        return datos
+
+    def test_grabar_crea_corrida_y_asiento_dbisam(self):
+        sistema_contable, tipo_nomina, resumen = self._sembrar_corrida_grabable()
+
+        respuesta = self.client.post(
+            reverse("procesos:grabar"),
+            self._datos_post(sistema_contable, tipo_nomina, resumen, "TEST100"),
+        )
         self.assertEqual(respuesta.status_code, 302)
         self.assertEqual(CorridaNomina.objects.count(), 1)
         corrida = CorridaNomina.objects.first()
         self.assertEqual(corrida.periodo, "2026-10")
         self.assertIsNotNone(corrida.asiento_dbisam_id)
         self.assertEqual(corrida.asiento_dbisam_id, "TEST100")
+
+    def test_numero_duplicado_se_reporta_como_error_de_formulario(self):
+        """
+        Reusar un NUMERO existente hacía fallar el INSERT con un error crudo del
+        driver DBISAM (500 sin explicación). Debe detectarse antes de escribir.
+        """
+        from dbisam.conexion import conectar
+
+        sistema_contable, tipo_nomina, resumen = self._sembrar_corrida_grabable()
+
+        conn = conectar(self.carpeta_temporal, "a2DATA")
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT NUMERO FROM a2ContabDiario")
+            numero_existente = cur.fetchone()[0]
+        finally:
+            conn.close()
+        self.assertTrue(numero_existente)
+
+        respuesta = self.client.post(
+            reverse("procesos:grabar"),
+            self._datos_post(sistema_contable, tipo_nomina, resumen, numero_existente),
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(
+            respuesta.context["form"].errors["numero"], ["Ya existe un comprobante con ese número"]
+        )
+        self.assertContains(respuesta, "Ya existe un comprobante con ese número")
+        self.assertEqual(CorridaNomina.objects.count(), 0)
+
+    def test_totales_cambiados_desde_el_preliminar_bloquean_la_grabacion(self):
+        """
+        a2Prenomina se sobrescribe en cada corrida de nómina: si los montos ya no
+        son los que el usuario aprobó en el preliminar, no se debe grabar.
+        """
+        sistema_contable, tipo_nomina, resumen = self._sembrar_corrida_grabable()
+
+        respuesta = self.client.post(
+            reverse("procesos:grabar"),
+            self._datos_post(
+                sistema_contable, tipo_nomina, resumen, "TEST200",
+                total_debito_previsualizado=resumen.total_debito + 100.0,
+            ),
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(
+            respuesta.context["form"].non_field_errors(),
+            ["Los montos cambiaron desde la vista previa — revise de nuevo antes de grabar"],
+        )
+        self.assertEqual(CorridaNomina.objects.count(), 0)
+
+        # Y que no quedó nada escrito en la carpeta de exportación.
+        from dbisam.conexion import conectar
+        conn = conectar(self.carpeta_temporal, "a2DATA")
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT COUNT(*) FROM a2ContabDiario WHERE NUMERO = ?", "TEST200")
+            self.assertEqual(cur.fetchone()[0], 0)
+        finally:
+            conn.close()

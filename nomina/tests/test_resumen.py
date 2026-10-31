@@ -19,6 +19,16 @@ class ConstruirResumenTests(TestCase):
             codigo="EMPLEADOS", nombre="Empleados", sistema_nomina=self.sistema_nomina,
         )
 
+    def test_sin_lineas_de_calculo_reporta_pendiente_y_no_genera_asiento(self):
+        # Con cero líneas de entrada, `pendientes` quedaba vacío y `cuadra`
+        # devolvía True (0 == 0), de modo que la vista grababa un header con
+        # NO_MOVIMIENTOS = 0 y ninguna línea de detalle.
+        resumen = construir_resumen([], self.sistema_contable, self.tipo_nomina)
+        self.assertEqual(len(resumen.pendientes), 1)
+        self.assertIn("No hay movimientos", resumen.pendientes[0])
+        self.assertEqual(resumen.lineas, [])
+        self.assertFalse(resumen.cuadra)
+
     def test_resuelve_cuenta_cuando_hay_mapeo(self):
         MapeoCuenta.objects.create(
             sistema_contable=self.sistema_contable, concepto_codigo="001", concepto_descripcion="Sueldo",

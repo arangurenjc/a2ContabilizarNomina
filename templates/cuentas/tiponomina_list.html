@@ -1,9 +1,15 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Tipos de Nómina</h1>
+<p><a href="{% url 'cuentas:tiponomina_nuevo' %}">+ Nuevo</a></p>
 <ul>
   {% for tipo in tipos %}
-    <li>{{ tipo.codigo }} — {{ tipo.nombre }}</li>
+    <li>
+      {{ tipo.codigo }} — {{ tipo.nombre }}
+      <a href="{% url 'cuentas:tiponomina_editar' tipo.pk %}">Editar</a>
+    </li>
+  {% empty %}
+    <li>No hay tipos de nómina configurados.</li>
   {% endfor %}
 </ul>
 {% endblock %}
