@@ -9,7 +9,7 @@
 
 {% if resumen %}
   {% if resumen.pendientes %}
-    <ul>{% for p in resumen.pendientes %}<li>{{ p }} sin cuenta configurada</li>{% endfor %}</ul>
+    <ul>{% for p in resumen.pendientes %}<li>{{ p }}</li>{% endfor %}</ul>
   {% endif %}
   <table>
     <tr><th>Concepto</th><th>Centro de costo</th><th>Cuenta</th><th>Débito</th><th>Crédito</th></tr>
