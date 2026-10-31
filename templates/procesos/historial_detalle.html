@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Corrida {{ corrida.periodo }} — {{ corrida.tipo_nomina }} / {{ corrida.sistema_contable }}</h1>
+<p><a href="{% url 'procesos:historial_excel' corrida.pk %}">Exportar a Excel</a></p>
 <table>
   <tr><th>Concepto</th><th>Centro de costo</th><th>Cuenta</th><th>Débito</th><th>Crédito</th></tr>
   {% for detalle in corrida.detalles.all %}

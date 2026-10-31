@@ -8,6 +8,7 @@
 {% endif %}
 
 {% if resumen %}
+  <p><a href="{% url 'procesos:preliminar_excel' %}?{{ request.GET.urlencode }}">Exportar a Excel</a></p>
   {% if resumen.pendientes %}
     <ul>{% for p in resumen.pendientes %}<li>{{ p }}</li>{% endfor %}</ul>
   {% endif %}

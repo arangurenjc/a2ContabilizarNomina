@@ -1,6 +1,7 @@
 import datetime
 
 from django.db import transaction
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.generic import DetailView, ListView
@@ -10,6 +11,7 @@ from nomina.calculo import calcular_resumen, validar_porcentajes_distribucion
 from nomina.escritura import grabar_asiento
 from nomina.lectura import leer_conceptos, leer_distribucion, leer_prenomina
 from nomina.resumen import construir_resumen
+from procesos.excel import generar_excel
 from procesos.forms import GrabarForm, PreliminarForm
 from procesos.models import CorridaNomina, CorridaNominaDetalle
 
@@ -94,6 +96,38 @@ def grabar(request):
         ])
 
     return redirect(reverse("procesos:preliminar"))
+
+
+def exportar_preliminar_excel(request):
+    form = PreliminarForm(request.GET)
+    if not form.is_valid():
+        return redirect(reverse("procesos:preliminar"))
+
+    resumen, _ = calcular_resumen_corrida(form.cleaned_data["tipo_nomina"], form.cleaned_data["sistema_contable"])
+    contenido = generar_excel([
+        {
+            "concepto": l.concepto_descripcion, "centro_costo": l.tipo_centro_costo,
+            "cuenta": l.cuenta_contable_codigo or "", "debito": l.monto_debito, "credito": l.monto_credito,
+        }
+        for l in resumen.lineas
+    ])
+    respuesta = HttpResponse(contenido, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    respuesta["Content-Disposition"] = "attachment; filename=preliminar.xlsx"
+    return respuesta
+
+
+def exportar_historial_excel(request, pk):
+    corrida = CorridaNomina.objects.get(pk=pk)
+    contenido = generar_excel([
+        {
+            "concepto": d.concepto_descripcion, "centro_costo": d.tipo_centro_costo,
+            "cuenta": d.cuenta_contable_codigo, "debito": float(d.monto_debito), "credito": float(d.monto_credito),
+        }
+        for d in corrida.detalles.all()
+    ])
+    respuesta = HttpResponse(contenido, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    respuesta["Content-Disposition"] = f"attachment; filename=asiento_{corrida.periodo}.xlsx"
+    return respuesta
 
 
 class HistorialListView(ListView):
