@@ -74,23 +74,80 @@ h1, h2, h3 {
   font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
 }
 
-/* ===== Navegación superior ===== */
-.app-nav {
+/* ===== Barra superior (solo el botón de menú + el nombre de la app) ===== */
+.app-topbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
   background-color: var(--color-primary);
+  padding: 0.65rem 1.25rem;
 }
 
-.app-nav .navbar-brand {
+.app-topbar-brand {
   color: #ffffff;
   font-weight: 600;
   letter-spacing: -0.01em;
+  text-decoration: none;
 }
 
-.app-nav .nav-link {
-  color: rgba(255, 255, 255, 0.82);
+/* Botón "hamburguesa" que abre el menú lateral */
+.app-sidebar-toggle {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
 }
 
-.app-nav .nav-link:hover,
-.app-nav .nav-link.active {
+.app-sidebar-toggle span {
+  display: block;
+  height: 2px;
+  width: 100%;
+  background-color: #ffffff;
+  border-radius: 1px;
+}
+
+/* ===== Menú lateral (off-canvas): oculto a la izquierda, se desliza hacia
+   la derecha al presionar el botón de menú. La animación de deslizamiento
+   la hace el propio componente "offcanvas" de Bootstrap. ===== */
+.app-sidebar {
+  --bs-offcanvas-width: 280px;
+  background-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.app-sidebar .offcanvas-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.app-sidebar .offcanvas-title {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.app-sidebar-nav {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.app-sidebar-nav li + li {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.app-sidebar-nav a {
+  display: block;
+  padding: 0.85rem 0.25rem;
+  color: rgba(255, 255, 255, 0.85);
+  text-decoration: none;
+}
+
+.app-sidebar-nav a:hover {
   color: #ffffff;
 }
 

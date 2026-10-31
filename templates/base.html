@@ -10,31 +10,43 @@
 </head>
 <body>
 {% block nav %}
-<nav class="app-nav navbar navbar-expand-md navbar-dark">
-  <div class="container">
-    <a class="navbar-brand" href="{% url 'procesos:preliminar' %}">Asiento Contable de Nómina</a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navPrincipal">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" id="navPrincipal">
-      <ul class="navbar-nav ms-auto">
-        <li class="nav-item"><a class="nav-link" href="{% url 'procesos:preliminar' %}">Ver preliminar</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'procesos:historial' %}">Historial</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'configuracion:sistema_nomina_lista' %}">Sistemas de nómina</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'configuracion:sistema_contable_lista' %}">Sistemas contables</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'cuentas:tiponomina_lista' %}">Tipos de nómina</a></li>
-      </ul>
-    </div>
+<header class="app-topbar">
+  <button class="app-sidebar-toggle" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-label="Abrir menú">
+    <span></span><span></span><span></span>
+  </button>
+  <a class="app-topbar-brand" href="{% url 'procesos:preliminar' %}">Asiento Contable de Nómina</a>
+</header>
+
+{% comment %}
+Menú lateral "off-canvas": vive oculto a la izquierda y se desliza hacia la
+derecha para mostrarse al presionar el botón de menú de arriba (el
+componente de Bootstrap ya vendorizado hace la animación, sin JS propio).
+{% endcomment %}
+<div class="offcanvas offcanvas-start app-sidebar" tabindex="-1" id="sidebarMenu" aria-labelledby="sidebarMenuLabel">
+  <div class="offcanvas-header">
+    <h5 class="offcanvas-title" id="sidebarMenuLabel">Menú</h5>
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
   </div>
-</nav>
+  <div class="offcanvas-body">
+    <ul class="app-sidebar-nav">
+      <li><a href="{% url 'procesos:preliminar' %}">Ver preliminar</a></li>
+      <li><a href="{% url 'procesos:historial' %}">Historial</a></li>
+      <li><a href="{% url 'configuracion:sistema_nomina_lista' %}">Sistemas de nómina</a></li>
+      <li><a href="{% url 'configuracion:sistema_contable_lista' %}">Sistemas contables</a></li>
+      <li><a href="{% url 'cuentas:tiponomina_lista' %}">Tipos de nómina</a></li>
+    </ul>
+  </div>
+</div>
 {% endblock %}
 <main class="container main-content">
 {% block content %}{% endblock %}
 </main>
 
-{# Modal reutilizable del explorador de carpetas del servidor (ver
-   static/js/explorador-carpetas.js). Vive acá, no en cada formulario, porque
-   el script lo usa desde cualquier página que tenga un input de ruta. #}
+{% comment %}
+Modal reutilizable del explorador de carpetas del servidor (ver
+static/js/explorador-carpetas.js). Vive acá, no en cada formulario, porque
+el script lo usa desde cualquier página que tenga un input de ruta.
+{% endcomment %}
 <div class="modal fade" id="modalExplorador" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-lg">
     <div class="modal-content">

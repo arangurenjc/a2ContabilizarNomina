@@ -71,11 +71,13 @@
     </table>
   </div>
 
-  {# El asiento solo se puede grabar si no quedan pendientes, la distribución por
-     centro de costo es válida y hay al menos una línea. `resumen.pendientes` ya
-     cubre el caso de cero líneas (ver nomina/resumen.py), pero se verifica
-     también `resumen.lineas` de forma explícita: es una comprobación barata y acá
-     se está grabando dinero. #}
+  {% comment %}
+  El asiento solo se puede grabar si no quedan pendientes, la distribución por
+  centro de costo es válida y hay al menos una línea. `resumen.pendientes` ya
+  cubre el caso de cero líneas (ver nomina/resumen.py), pero se verifica
+  también `resumen.lineas` de forma explícita: es una comprobación barata y acá
+  se está grabando dinero.
+  {% endcomment %}
   {% if not resumen.pendientes and not errores_distribucion and resumen.lineas %}
     <div class="panel mt-4" style="max-width: 460px;">
       <h2 class="h5 mb-3">Grabar asiento</h2>
@@ -85,10 +87,12 @@
         <input type="hidden" name="periodo" value="{{ form.periodo.value|default_if_none:'' }}">
         <input type="hidden" name="tipo_nomina" value="{{ form.tipo_nomina.value|default_if_none:'' }}">
         <input type="hidden" name="sistema_contable" value="{{ form.sistema_contable.value|default_if_none:'' }}">
-        {# Totales aprobados por el usuario: la vista `grabar` recalcula y compara
-           contra estos antes de escribir, porque a2Prenomina puede haber cambiado.
-           `localize off` evita que la configuración regional meta separadores de
-           miles o coma decimal, que romperían el parseo del FloatField. #}
+        {% comment %}
+        Totales aprobados por el usuario: la vista `grabar` recalcula y compara
+        contra estos antes de escribir, porque a2Prenomina puede haber cambiado.
+        `localize off` evita que la configuración regional meta separadores de
+        miles o coma decimal, que romperían el parseo del FloatField.
+        {% endcomment %}
         {% localize off %}
         <input type="hidden" name="total_debito_previsualizado" value="{{ resumen.total_debito }}">
         <input type="hidden" name="total_credito_previsualizado" value="{{ resumen.total_credito }}">
