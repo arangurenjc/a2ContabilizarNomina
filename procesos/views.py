@@ -1,10 +1,16 @@
-from django.shortcuts import render
+import datetime
+
+from django.db import transaction
+from django.shortcuts import redirect, render
+from django.urls import reverse
 
 from dbisam.conexion import conectar
 from nomina.calculo import calcular_resumen, validar_porcentajes_distribucion
+from nomina.escritura import grabar_asiento
 from nomina.lectura import leer_conceptos, leer_distribucion, leer_prenomina
 from nomina.resumen import construir_resumen
-from procesos.forms import PreliminarForm
+from procesos.forms import GrabarForm, PreliminarForm
+from procesos.models import CorridaNomina, CorridaNominaDetalle
 
 
 def calcular_resumen_corrida(tipo_nomina, sistema_contable):
@@ -42,3 +48,48 @@ def preliminar(request):
         "resumen": resumen,
         "errores_distribucion": errores_distribucion,
     })
+
+
+def grabar(request):
+    form = GrabarForm(request.POST or None)
+    if request.method != "POST" or not form.is_valid():
+        return render(request, "procesos/preliminar.html", {"form": form, "resumen": None, "errores_distribucion": []})
+
+    tipo_nomina = form.cleaned_data["tipo_nomina"]
+    sistema_contable = form.cleaned_data["sistema_contable"]
+    periodo = form.cleaned_data["periodo"]
+    numero = form.cleaned_data["numero"]
+
+    resumen, errores_distribucion = calcular_resumen_corrida(tipo_nomina, sistema_contable)
+    if errores_distribucion or not resumen.cuadra:
+        return render(request, "procesos/preliminar.html", {
+            "form": form, "resumen": resumen, "errores_distribucion": errores_distribucion,
+        })
+
+    conn = conectar(sistema_contable.ruta_carpeta_exportacion, sistema_contable.dsn_odbc, autocommit=False)
+    try:
+        numero_grabado = grabar_asiento(
+            conn, numero, f"Nómina {tipo_nomina.nombre} periodo {periodo}", resumen.lineas, datetime.date.today(),
+        )
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    with transaction.atomic():
+        corrida = CorridaNomina.objects.create(
+            periodo=periodo, tipo_nomina=tipo_nomina, sistema_contable=sistema_contable,
+            asiento_dbisam_id=numero_grabado,
+        )
+        CorridaNominaDetalle.objects.bulk_create([
+            CorridaNominaDetalle(
+                corrida=corrida, concepto_codigo=linea.concepto_codigo,
+                concepto_descripcion=linea.concepto_descripcion, tipo_centro_costo=linea.tipo_centro_costo,
+                cuenta_contable_codigo=linea.cuenta_contable_codigo, monto_debito=linea.monto_debito,
+                monto_credito=linea.monto_credito, es_diferencia=linea.es_diferencia,
+            )
+            for linea in resumen.lineas
+        ])
+
+    return redirect(reverse("procesos:preliminar"))
