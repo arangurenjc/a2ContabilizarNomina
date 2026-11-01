@@ -1,8 +1,12 @@
+import tempfile
+from pathlib import Path
+
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 
 from configuracion.models import SistemaContable, SistemaNomina
+from configuracion.views import _listar_tablas_prenomina
 
 
 class SistemaNominaTests(TestCase):
@@ -134,3 +138,37 @@ class ExplorarCarpetasTests(TestCase):
         )
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "no existe")
+
+
+class ListarTablasPrenominaTests(TestCase):
+    def setUp(self):
+        self.carpeta = tempfile.mkdtemp(prefix="prenomina_scan_")
+
+    def _crear_archivo(self, nombre):
+        (Path(self.carpeta) / nombre).write_bytes(b"")
+
+    def test_encuentra_archivos_dat_con_prenomina_en_el_nombre(self):
+        self._crear_archivo("a2Prenomina.dat")
+        self._crear_archivo("a2Prenomina.idx")
+        self._crear_archivo("a2PRENOMINAQuincenal.DAT")
+        self._crear_archivo("a2Concepto.dat")
+        self.assertEqual(
+            _listar_tablas_prenomina(self.carpeta),
+            ["a2PRENOMINAQuincenal", "a2Prenomina"],
+        )
+
+    def test_carpeta_inexistente_no_lanza_error(self):
+        self.assertEqual(_listar_tablas_prenomina(r"C:\no\existe\esta\carpeta"), [])
+
+    def test_vista_requiere_sistema_nomina_valido(self):
+        respuesta = self.client.get(reverse("configuracion:listar_tablas_prenomina"), {"sistema_nomina_id": "999"})
+        self.assertEqual(respuesta.status_code, 404)
+
+    def test_vista_devuelve_las_tablas_encontradas(self):
+        self._crear_archivo("a2Prenomina.dat")
+        sn = SistemaNomina.objects.create(
+            codigo="EMP", nombre="Empleados", ruta_carpeta_trabajo=self.carpeta, dsn_odbc="a2DATA",
+        )
+        respuesta = self.client.get(reverse("configuracion:listar_tablas_prenomina"), {"sistema_nomina_id": sn.pk})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json(), {"tablas": ["a2Prenomina"]})

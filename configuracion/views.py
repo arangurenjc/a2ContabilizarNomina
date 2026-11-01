@@ -1,7 +1,8 @@
 import ctypes
 import os
 
-from django.shortcuts import render
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, ListView, UpdateView
 
@@ -155,3 +156,22 @@ def explorar_carpetas(request):
         "unidades": unidades,
         "migas": _migas_de_ruta(ruta) if ruta else [],
     })
+
+
+def _listar_tablas_prenomina(ruta_carpeta: str) -> list[str]:
+    try:
+        archivos = os.listdir(ruta_carpeta)
+    except (FileNotFoundError, PermissionError):
+        return []
+    return sorted(
+        (
+            os.path.splitext(nombre)[0]
+            for nombre in archivos
+            if nombre.lower().endswith(".dat") and "prenomina" in nombre.lower()
+        ),
+    )
+
+
+def listar_tablas_prenomina(request):
+    sistema_nomina = get_object_or_404(SistemaNomina, pk=request.GET.get("sistema_nomina_id"))
+    return JsonResponse({"tablas": _listar_tablas_prenomina(sistema_nomina.ruta_carpeta_trabajo)})
