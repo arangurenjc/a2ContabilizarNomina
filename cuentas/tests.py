@@ -271,3 +271,47 @@ class MapeoCuentaViewTests(TestCase):
         respuesta = self.client.get(reverse("cuentas:mapeo_lista", args=[self.sc.pk, self.plantilla.pk]))
         self.assertContains(respuesta, reverse("cuentas:mapeo_nuevo", args=[self.sc.pk, self.plantilla.pk]))
         self.assertContains(respuesta, reverse("cuentas:mapeo_editar", args=[self.sc.pk, self.plantilla.pk, mapeo.pk]))
+
+    def test_listado_expone_sistema_contable_en_el_contexto_para_el_breadcrumb(self):
+        # No se puede usar assertContains(respuesta, str(self.sc)) a secas: el
+        # propio PlantillaContable.__str__ ya incluye str(sistema_contable)
+        # ("P1 (Contabilidad USD)"), y como la página también muestra
+        # `{{ plantilla }}`, ese substring aparecería en la respuesta aun si
+        # MapeoCuentaListView nunca metiera `sistema_contable` en el contexto
+        # (es decir, un falso positivo que no habría detectado la regresión
+        # real: `<a>&larr; {{ sistema_contable }}</a>` renderizando vacío).
+        # Se verifica el contexto directamente, que es lo que de verdad falla.
+        respuesta = self.client.get(reverse("cuentas:mapeo_lista", args=[self.sc.pk, self.plantilla.pk]))
+        self.assertEqual(respuesta.context["sistema_contable"], self.sc)
+
+    def test_formulario_conecta_el_buscador_de_conceptos_al_campo_oculto_de_descripcion(self):
+        # El backend por sí solo no puede probar que el JS del navegador real
+        # (buscador-conceptos.js) escriba concepto_descripcion al elegir un
+        # concepto — eso requeriría un navegador. Lo que sí podemos verificar
+        # aquí es que el HTML servido deja el cableado listo para que lo haga:
+        # el contenedor del buscador debe apuntar, vía data-campo-oculto-
+        # descripcion, al id real del input oculto que el ModelForm renderiza
+        # para concepto_descripcion.
+        respuesta = self.client.get(reverse("cuentas:mapeo_nuevo", args=[self.sc.pk, self.plantilla.pk]))
+        self.assertContains(respuesta, 'data-campo-oculto-descripcion="id_concepto_descripcion"')
+        self.assertContains(respuesta, 'id="id_concepto_descripcion"')
+
+    def test_crear_mapeo_guarda_la_descripcion_real_del_concepto_elegido(self):
+        # Reproduce exactamente lo que el buscador-conceptos.js real escribe en
+        # los dos campos ocultos al elegir un concepto (código Y descripción
+        # del catálogo) — a diferencia de los otros tests de esta clase, que
+        # hardcodean "x" y por eso no habrían detectado que el campo quedara
+        # vacío si el widget no lo escribiera.
+        from cuentas.catalogo import listar_conceptos
+        concepto = listar_conceptos(self.data_dir)[0]
+        respuesta = self.client.post(
+            reverse("cuentas:mapeo_nuevo", args=[self.sc.pk, self.plantilla.pk]),
+            {
+                "concepto_codigo": concepto["codigo"], "concepto_descripcion": concepto["descripcion"],
+                "tipo_centro_costo": "OPE", "cuenta_contable_codigo": self._primera_cuenta(), "activo": "on",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        mapeo = MapeoCuenta.objects.get(plantilla=self.plantilla, concepto_codigo=concepto["codigo"])
+        self.assertEqual(mapeo.concepto_descripcion, concepto["descripcion"])
+        self.assertNotEqual(mapeo.concepto_descripcion, "")

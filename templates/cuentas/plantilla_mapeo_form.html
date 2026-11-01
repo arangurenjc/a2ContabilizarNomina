@@ -7,7 +7,7 @@
   <form method="post">
     {% csrf_token %}
     {{ form.as_p }}
-    <div class="mb-3 position-relative" data-buscador-conceptos="catalogo-conceptos" data-campo-oculto="id_concepto_codigo">
+    <div class="mb-3 position-relative" data-buscador-conceptos="catalogo-conceptos" data-campo-oculto="id_concepto_codigo" data-campo-oculto-descripcion="id_concepto_descripcion">
       <label for="buscador_concepto" class="form-label">Concepto de nómina (buscar por código o nombre)</label>
       <input type="text" id="buscador_concepto" class="form-control" placeholder="ej: sueldo" autocomplete="off">
       <div class="list-group buscador-resultados d-none position-absolute w-100" style="max-height: 280px; overflow-y: auto;"></div>

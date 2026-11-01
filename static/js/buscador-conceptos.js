@@ -7,6 +7,12 @@ document.addEventListener("DOMContentLoaded", function () {
   document.querySelectorAll("[data-buscador-conceptos]").forEach(function (contenedor) {
     var catalogoEl = document.getElementById(contenedor.dataset.buscadorConceptos);
     var campoOculto = document.getElementById(contenedor.dataset.campoOculto);
+    // Opcional: un segundo campo oculto donde guardar la descripción del
+    // concepto elegido (cuando, a diferencia de la cuenta contable, la
+    // descripción SÍ se persiste — ver MapeoCuenta.concepto_descripcion).
+    var campoOcultoDescripcion = contenedor.dataset.campoOcultoDescripcion
+      ? document.getElementById(contenedor.dataset.campoOcultoDescripcion)
+      : null;
     var entrada = contenedor.querySelector("input[type=text]");
     var listaResultados = contenedor.querySelector(".buscador-resultados");
 
@@ -27,6 +33,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function seleccionar(concepto) {
       campoOculto.value = concepto.codigo;
+      if (campoOcultoDescripcion) {
+        campoOcultoDescripcion.value = concepto.descripcion;
+      }
       entrada.value = textoVisible(concepto);
       ocultarResultados();
     }

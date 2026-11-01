@@ -71,6 +71,7 @@ class MapeoCuentaListView(ListView):
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)
         contexto["sistema_contable_id"] = self.kwargs["sistema_contable_id"]
+        contexto["sistema_contable"] = get_object_or_404(SistemaContable, pk=self.kwargs["sistema_contable_id"])
         contexto["plantilla_id"] = self.kwargs["plantilla_id"]
         contexto["plantilla"] = get_object_or_404(
             PlantillaContable, pk=self.kwargs["plantilla_id"], sistema_contable_id=self.kwargs["sistema_contable_id"],
