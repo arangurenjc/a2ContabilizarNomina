@@ -1,7 +1,7 @@
 from django import forms
 
 from configuracion.models import SistemaNomina
-from cuentas.catalogo import listar_cuentas
+from cuentas.catalogo import listar_conceptos, listar_cuentas
 from cuentas.models import MapeoCuenta, PlantillaContable
 from nomina.lectura import PATRON_TABLA_VALIDA
 
@@ -14,9 +14,19 @@ class MapeoCuentaForm(forms.ModelForm):
             "cuenta_contable_codigo", "activo",
         ]
 
-    def __init__(self, *args, sistema_contable=None, **kwargs):
+    def __init__(self, *args, plantilla=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.instance.sistema_contable = sistema_contable
+        self.instance.plantilla = plantilla
+        sistema_nomina = plantilla.sistema_nomina
+        conceptos = listar_conceptos(sistema_nomina.ruta_carpeta_trabajo, sistema_nomina.dsn_odbc)
+        self.conceptos_lista = conceptos
+        self.fields["concepto_codigo"] = forms.ChoiceField(
+            choices=[(c["codigo"], f"{c['codigo']} - {c['descripcion']}") for c in conceptos],
+            widget=forms.HiddenInput(),
+        )
+        self.fields["concepto_descripcion"] = forms.CharField(widget=forms.HiddenInput(), required=False)
+
+        sistema_contable = plantilla.sistema_contable
         cuentas = listar_cuentas(sistema_contable.ruta_carpeta_trabajo, sistema_contable.dsn_odbc)
         # El campo sigue validando contra el catálogo real (ChoiceField), pero
         # se oculta: la selección real la hace el buscador en JS

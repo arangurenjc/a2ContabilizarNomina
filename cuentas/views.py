@@ -30,47 +30,75 @@ class _SistemaContableEnUrlMixin:
         return contexto
 
 
-class MapeoCuentaListView(ListView):
-    template_name = "cuentas/mapeo_list.html"
-    context_object_name = "mapeos"
+class _PlantillaEnUrlMixin:
+    """
+    Comparte la resolución de la `PlantillaContable` que viene en la URL (acotada
+    también por `sistema_contable_id`, para que una plantilla de otro sistema
+    contable dé 404 en vez de un pk ajeno cualquiera), tanto para inyectarla al
+    formulario (que necesita las carpetas de trabajo de nómina y contabilidad
+    para poblar los catálogos de conceptos y cuentas) como para volver a su
+    listado de mapeos.
+    """
 
-    def get_queryset(self):
-        # Ordenado por tipo_nomina y luego por concepto_codigo para que los dos
-        # `{% regroup %}` anidados del template puedan agrupar (regroup asume
-        # que las filas del mismo grupo ya están consecutivas, no ordena por
-        # su cuenta).
-        return MapeoCuenta.objects.filter(
-            sistema_contable_id=self.kwargs["sistema_contable_id"]
-        ).select_related("tipo_nomina").order_by("tipo_nomina_id", "concepto_codigo", "tipo_centro_costo")
+    def get_plantilla(self):
+        return get_object_or_404(
+            PlantillaContable, pk=self.kwargs["plantilla_id"], sistema_contable_id=self.kwargs["sistema_contable_id"],
+        )
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["plantilla"] = self.get_plantilla()
+        return kwargs
 
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)
         contexto["sistema_contable_id"] = self.kwargs["sistema_contable_id"]
-        contexto["sistema_contable"] = get_object_or_404(SistemaContable, pk=self.kwargs["sistema_contable_id"])
+        contexto["plantilla_id"] = self.kwargs["plantilla_id"]
+        contexto["plantilla"] = self.get_plantilla()
+        contexto["cancelar_url"] = self.get_success_url()
         return contexto
 
 
-class MapeoCuentaCreateView(_SistemaContableEnUrlMixin, CreateView):
+class MapeoCuentaListView(ListView):
+    template_name = "cuentas/plantilla_mapeo_list.html"
+    context_object_name = "mapeos"
+
+    def get_queryset(self):
+        return MapeoCuenta.objects.filter(plantilla_id=self.kwargs["plantilla_id"]).order_by(
+            "concepto_codigo", "tipo_centro_costo"
+        )
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["sistema_contable_id"] = self.kwargs["sistema_contable_id"]
+        contexto["plantilla_id"] = self.kwargs["plantilla_id"]
+        contexto["plantilla"] = get_object_or_404(
+            PlantillaContable, pk=self.kwargs["plantilla_id"], sistema_contable_id=self.kwargs["sistema_contable_id"],
+        )
+        return contexto
+
+
+class MapeoCuentaCreateView(_PlantillaEnUrlMixin, CreateView):
     form_class = MapeoCuentaForm
-    template_name = "cuentas/mapeo_form.html"
+    template_name = "cuentas/plantilla_mapeo_form.html"
     extra_context = {"titulo": "Nuevo mapeo de cuenta"}
 
     def get_success_url(self):
-        return reverse("cuentas:mapeo_lista", args=[self.kwargs["sistema_contable_id"]])
+        return reverse("cuentas:mapeo_lista", args=[self.kwargs["sistema_contable_id"], self.kwargs["plantilla_id"]])
 
 
-class MapeoCuentaUpdateView(_SistemaContableEnUrlMixin, UpdateView):
+class MapeoCuentaUpdateView(_PlantillaEnUrlMixin, UpdateView):
     form_class = MapeoCuentaForm
-    template_name = "cuentas/mapeo_form.html"
+    template_name = "cuentas/plantilla_mapeo_form.html"
     extra_context = {"titulo": "Editar mapeo de cuenta"}
 
     def get_queryset(self):
-        # Acotado al sistema contable de la URL: así no se puede editar un mapeo
-        # de otro sistema contable pasando un pk ajeno.
-        return MapeoCuenta.objects.filter(sistema_contable_id=self.kwargs["sistema_contable_id"])
+        # Acotado a la plantilla de la URL: así no se puede editar un mapeo de
+        # otra plantilla pasando un pk ajeno.
+        return MapeoCuenta.objects.filter(plantilla_id=self.kwargs["plantilla_id"])
 
     def get_success_url(self):
-        return reverse("cuentas:mapeo_lista", args=[self.kwargs["sistema_contable_id"]])
+        return reverse("cuentas:mapeo_lista", args=[self.kwargs["sistema_contable_id"], self.kwargs["plantilla_id"]])
 
 
 class PlantillaContableListView(ListView):

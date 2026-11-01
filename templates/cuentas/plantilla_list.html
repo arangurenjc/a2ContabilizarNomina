@@ -18,7 +18,7 @@
             {{ plantilla.descripcion }}
           </div>
           <div class="registro-acciones">
-            <a href="#">Mapeos</a>
+            <a href="{% url 'cuentas:mapeo_lista' sistema_contable_id plantilla.pk %}">Mapeos</a>
             <a href="{% url 'cuentas:plantilla_editar' sistema_contable_id plantilla.pk %}">Editar</a>
           </div>
         </li>

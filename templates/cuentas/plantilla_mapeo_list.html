@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="mb-1"><a href="{% url 'cuentas:plantilla_lista' sistema_contable_id %}">&larr; {{ sistema_contable }}</a></p>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Mapeo de cuentas — {{ plantilla }}</h1>
+  <a href="{% url 'cuentas:mapeo_nuevo' sistema_contable_id plantilla_id %}" class="btn btn-primary">+ Nuevo</a>
+</div>
+
+{% regroup mapeos by concepto_codigo as grupos_concepto %}
+<ul class="lista-registros">
+  {% for grupo in grupos_concepto %}
+    <li class="concepto-grupo">
+      <button
+        type="button"
+        class="concepto-grupo-header"
+        data-bs-toggle="collapse"
+        data-bs-target="#grupo-{{ forloop.counter }}"
+        aria-expanded="false"
+      >
+        <span class="concepto-grupo-chevron">&rsaquo;</span>
+        <span class="mono registro-codigo">{{ grupo.grouper }}</span>
+        {{ grupo.list.0.concepto_descripcion }}
+        <span class="concepto-grupo-contador text-body-secondary">({{ grupo.list|length }})</span>
+      </button>
+      <div class="collapse" id="grupo-{{ forloop.counter }}">
+        <ul class="distribucion-cuentas">
+          {% for mapeo in grupo.list %}
+            <li>
+              <div>
+                <span class="bucket-label">{{ mapeo.tipo_centro_costo }}</span>
+                &rarr; <span class="mono">{{ mapeo.cuenta_contable_codigo }}</span>
+              </div>
+              <div class="registro-acciones">
+                <a href="{% url 'cuentas:mapeo_editar' sistema_contable_id plantilla_id mapeo.pk %}">Editar</a>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </li>
+  {% empty %}
+    <li class="vacio">No hay mapeos configurados para esta plantilla.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

@@ -202,3 +202,72 @@ class PlantillaContableViewTests(TestCase):
         respuesta = self.client.get(reverse("cuentas:plantilla_lista", args=[self.sc.pk]))
         self.assertContains(respuesta, reverse("cuentas:plantilla_nuevo", args=[self.sc.pk]))
         self.assertContains(respuesta, reverse("cuentas:plantilla_editar", args=[self.sc.pk, plantilla.pk]))
+
+
+class MapeoCuentaViewTests(TestCase):
+    def setUp(self):
+        from pathlib import Path
+        self.data_dir = str(Path(__file__).resolve().parents[1] / "DATA")
+        self.sc = SistemaContable.objects.create(
+            codigo="USD", nombre="Contabilidad USD",
+            ruta_carpeta_trabajo=self.data_dir, ruta_carpeta_exportacion=self.data_dir, dsn_odbc="a2DATA",
+        )
+        self.sn = SistemaNomina.objects.create(
+            codigo="EMP", nombre="Empleados", ruta_carpeta_trabajo=self.data_dir, dsn_odbc="a2DATA",
+        )
+        self.plantilla = crear_plantilla(self.sc, self.sn, codigo="P1")
+
+    def _primer_concepto(self):
+        from cuentas.catalogo import listar_conceptos
+        return listar_conceptos(self.data_dir)[0]["codigo"]
+
+    def _primera_cuenta(self):
+        from cuentas.catalogo import listar_cuentas
+        return next(c["codigo"] for c in listar_cuentas(self.data_dir) if c["seleccionable"])
+
+    def test_crear_mapeo_elige_concepto_y_cuenta_del_catalogo(self):
+        respuesta = self.client.post(
+            reverse("cuentas:mapeo_nuevo", args=[self.sc.pk, self.plantilla.pk]),
+            {
+                "concepto_codigo": self._primer_concepto(), "concepto_descripcion": "x",
+                "tipo_centro_costo": "OPE", "cuenta_contable_codigo": self._primera_cuenta(), "activo": "on",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(MapeoCuenta.objects.filter(plantilla=self.plantilla).count(), 1)
+
+    def test_editar_mapeo_cambia_la_cuenta(self):
+        from cuentas.catalogo import listar_cuentas
+        cuentas = [c["codigo"] for c in listar_cuentas(self.data_dir) if c["seleccionable"]]
+        mapeo = MapeoCuenta.objects.create(
+            plantilla=self.plantilla, concepto_codigo=self._primer_concepto(), concepto_descripcion="x",
+            tipo_centro_costo="OPE", cuenta_contable_codigo=cuentas[0],
+        )
+        respuesta = self.client.post(
+            reverse("cuentas:mapeo_editar", args=[self.sc.pk, self.plantilla.pk, mapeo.pk]),
+            {
+                "concepto_codigo": mapeo.concepto_codigo, "concepto_descripcion": "x", "tipo_centro_costo": "OPE",
+                "cuenta_contable_codigo": cuentas[1], "activo": "on",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        mapeo.refresh_from_db()
+        self.assertEqual(mapeo.cuenta_contable_codigo, cuentas[1])
+
+    def test_no_se_puede_editar_un_mapeo_de_otra_plantilla(self):
+        otra_plantilla = crear_plantilla(self.sc, self.sn, codigo="P2")
+        mapeo = MapeoCuenta.objects.create(
+            plantilla=otra_plantilla, concepto_codigo=self._primer_concepto(), concepto_descripcion="x",
+            tipo_centro_costo="OPE", cuenta_contable_codigo="5101",
+        )
+        respuesta = self.client.get(reverse("cuentas:mapeo_editar", args=[self.sc.pk, self.plantilla.pk, mapeo.pk]))
+        self.assertEqual(respuesta.status_code, 404)
+
+    def test_listado_enlaza_nuevo_y_editar(self):
+        mapeo = MapeoCuenta.objects.create(
+            plantilla=self.plantilla, concepto_codigo=self._primer_concepto(), concepto_descripcion="x",
+            tipo_centro_costo="OPE", cuenta_contable_codigo="5101",
+        )
+        respuesta = self.client.get(reverse("cuentas:mapeo_lista", args=[self.sc.pk, self.plantilla.pk]))
+        self.assertContains(respuesta, reverse("cuentas:mapeo_nuevo", args=[self.sc.pk, self.plantilla.pk]))
+        self.assertContains(respuesta, reverse("cuentas:mapeo_editar", args=[self.sc.pk, self.plantilla.pk, mapeo.pk]))
