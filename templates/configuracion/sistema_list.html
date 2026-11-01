@@ -14,8 +14,7 @@
       </div>
       <div class="registro-acciones">
         {% if es_contable %}
-          <a href="{% url 'cuentas:mapeo_lista' sistema.pk %}">Mapeo de cuentas</a>
-          <a href="{% url 'cuentas:diferencia_lista' sistema.pk %}">Cuentas de diferencia</a>
+          <a href="{% url 'cuentas:plantilla_lista' sistema.pk %}">Plantillas contables</a>
         {% endif %}
         <a href="{% url url_editar sistema.pk %}">Editar</a>
       </div>

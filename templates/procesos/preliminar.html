@@ -1,13 +1,24 @@
 {% extends "base.html" %}
-{% load l10n %}
+{% load l10n static %}
 {% block content %}
 <h1 class="h3 mb-3 no-imprimir">Ver preliminar</h1>
 
 <div class="panel mb-4 no-imprimir">
   <form method="get" class="row gy-3 align-items-end">
     <div class="col-sm-3">{{ form.periodo.label_tag }}{{ form.periodo }}</div>
-    <div class="col-sm-3">{{ form.tipo_nomina.label_tag }}{{ form.tipo_nomina }}</div>
-    <div class="col-sm-4">{{ form.sistema_contable.label_tag }}{{ form.sistema_contable }}</div>
+    <div class="col-sm-3">{{ form.sistema_nomina.label_tag }}{{ form.sistema_nomina }}</div>
+    <div class="col-sm-4">
+      {{ form.plantilla.label_tag }}
+      <select name="plantilla" id="id_plantilla" required>
+        <option value="">---------</option>
+        {% for p in form.fields.plantilla.queryset %}
+          <option value="{{ p.pk }}" data-sistema-nomina="{{ p.sistema_nomina_id }}"
+                  {% if form.plantilla.value|stringformat:"s" == p.pk|stringformat:"s" %}selected{% endif %}>
+            {{ p.codigo }} — {{ p }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
     <div class="col-sm-2">
       <button type="submit" class="btn btn-primary w-100">Ver preliminar</button>
     </div>
@@ -41,8 +52,8 @@
     <h1 class="h4 mb-1">Asiento contable de nómina — vista preliminar</h1>
     <p class="mb-0">
       Periodo: {{ form.cleaned_data.periodo }} &middot;
-      Tipo de nómina: {{ form.cleaned_data.tipo_nomina }} &middot;
-      Sistema contable: {{ form.cleaned_data.sistema_contable }} &middot;
+      Sistema de nómina: {{ form.cleaned_data.sistema_nomina }} &middot;
+      Plantilla contable: {{ form.cleaned_data.plantilla }} &middot;
       Impreso: {% now "d/m/Y H:i" %}
     </p>
   </div>
@@ -110,8 +121,8 @@
         {% csrf_token %}
         {# Los mismos valores que se acaban de previsualizar. #}
         <input type="hidden" name="periodo" value="{{ form.periodo.value|default_if_none:'' }}">
-        <input type="hidden" name="tipo_nomina" value="{{ form.tipo_nomina.value|default_if_none:'' }}">
-        <input type="hidden" name="sistema_contable" value="{{ form.sistema_contable.value|default_if_none:'' }}">
+        <input type="hidden" name="sistema_nomina" value="{{ form.sistema_nomina.value|default_if_none:'' }}">
+        <input type="hidden" name="plantilla" value="{{ form.plantilla.value|default_if_none:'' }}">
         {% comment %}
         Totales aprobados por el usuario: la vista `grabar` recalcula y compara
         contra estos antes de escribir, porque a2Prenomina puede haber cambiado.
@@ -151,4 +162,5 @@
     }
   });
 </script>
+<script src="{% static 'js/plantilla-selector.js' %}"></script>
 {% endblock %}

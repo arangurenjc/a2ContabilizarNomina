@@ -4,19 +4,18 @@
 <div class="table-responsive panel p-0">
   <table class="table-ledger mb-0">
     <thead>
-      <tr><th>Periodo</th><th>Tipo de nómina</th><th>Sistema contable</th><th>Fecha</th><th>Asiento</th></tr>
+      <tr><th>Periodo</th><th>Plantilla</th><th>Fecha</th><th>Asiento</th></tr>
     </thead>
     <tbody>
       {% for corrida in corridas %}
       <tr>
         <td><a href="{% url 'procesos:historial_detalle' corrida.pk %}">{{ corrida.periodo }}</a></td>
-        <td>{{ corrida.tipo_nomina }}</td>
-        <td>{{ corrida.sistema_contable }}</td>
+        <td>{{ corrida.plantilla }}</td>
         <td>{{ corrida.fecha_grabado }}</td>
         <td class="mono">{{ corrida.asiento_dbisam_id }}</td>
       </tr>
       {% empty %}
-      <tr><td colspan="5" class="text-body-secondary">No hay corridas grabadas todavía.</td></tr>
+      <tr><td colspan="4" class="text-body-secondary">No hay corridas grabadas todavía.</td></tr>
       {% endfor %}
     </tbody>
   </table>

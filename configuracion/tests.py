@@ -85,7 +85,6 @@ class NavegacionTests(TestCase):
             reverse("procesos:historial"),
             reverse("configuracion:sistema_nomina_lista"),
             reverse("configuracion:sistema_contable_lista"),
-            reverse("cuentas:tiponomina_lista"),
         ):
             self.assertContains(respuesta, f'href="{url}"')
 
@@ -98,7 +97,7 @@ class NavegacionTests(TestCase):
         self.assertContains(respuesta, reverse("configuracion:sistema_nomina_nuevo"))
         self.assertContains(respuesta, reverse("configuracion:sistema_nomina_editar", args=[sistema.pk]))
 
-    def test_listado_contable_enlaza_mapeo_y_diferencia_por_fila(self):
+    def test_listado_contable_enlaza_plantillas_por_fila(self):
         sistema = SistemaContable.objects.create(
             codigo="USD", nombre="Contabilidad USD", ruta_carpeta_trabajo=r"C:\a2Contab\USD\DATA",
             ruta_carpeta_exportacion=r"C:\a2Contab\USD\DATA\Export", dsn_odbc="a2DATA",
@@ -106,8 +105,7 @@ class NavegacionTests(TestCase):
         respuesta = self.client.get(reverse("configuracion:sistema_contable_lista"))
         self.assertContains(respuesta, reverse("configuracion:sistema_contable_nuevo"))
         self.assertContains(respuesta, reverse("configuracion:sistema_contable_editar", args=[sistema.pk]))
-        self.assertContains(respuesta, reverse("cuentas:mapeo_lista", args=[sistema.pk]))
-        self.assertContains(respuesta, reverse("cuentas:diferencia_lista", args=[sistema.pk]))
+        self.assertContains(respuesta, reverse("cuentas:plantilla_lista", args=[sistema.pk]))
 
 
 class ExplorarCarpetasTests(TestCase):

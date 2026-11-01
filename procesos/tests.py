@@ -104,6 +104,11 @@ class PreliminarViewTests(TestCase):
         self.assertIn("total_debito_previsualizado", contenido)
         self.assertIn("total_credito_previsualizado", contenido)
 
+    def test_select_de_plantilla_trae_el_sistema_de_nomina_para_filtrar_en_el_cliente(self):
+        sistema_nomina, _, plantilla = sembrar_sistemas()
+        respuesta = self.client.get(reverse("procesos:preliminar"))
+        self.assertContains(respuesta, f'data-sistema-nomina="{sistema_nomina.pk}"')
+
     def test_cuenta_inexistente_en_el_catalogo_se_reporta_como_pendiente(self):
         from cuentas.catalogo import listar_cuentas
 

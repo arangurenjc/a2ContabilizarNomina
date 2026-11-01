@@ -3,7 +3,7 @@
 <p class="mb-1 no-imprimir"><a href="{% url 'procesos:historial' %}">&larr; Historial</a></p>
 <div class="d-flex justify-content-between align-items-center mb-3">
   <div>
-    <h1 class="h3 mb-1">Corrida {{ corrida.periodo }} — {{ corrida.tipo_nomina }} / {{ corrida.sistema_contable }}</h1>
+    <h1 class="h3 mb-1">Corrida {{ corrida.periodo }} — {{ corrida.plantilla }}</h1>
     <p class="mono text-body-secondary mb-0">Comprobante: {{ corrida.asiento_dbisam_id }}</p>
   </div>
   <div class="d-flex gap-2 no-imprimir">
