@@ -6,13 +6,47 @@
 <div class="panel" style="max-width: 540px;">
   <form method="post">
     {% csrf_token %}
-    {{ form.as_p }}
-    <button type="button" class="btn btn-outline-secondary btn-sm mt-1 mb-3" id="btn-buscar-tabla-prenomina">Buscar tablas…</button>
+    {% comment %}
+    El botón "Buscar tablas…" se renderiza junto al campo `tabla_prenomina`
+    (no después de todo el formulario con `form.as_p`) para que quede claro
+    que ese botón es justamente el selector de esa lista de tablas — si no,
+    el campo se ve como un simple cuadro de texto y el botón parece
+    desconectado de él.
+    {% endcomment %}
+    {% for error in form.non_field_errors %}<div class="text-danger small mb-2">{{ error }}</div>{% endfor %}
+
+    <div class="mb-3">
+      {{ form.sistema_nomina.label_tag }}{{ form.sistema_nomina }}
+      {% for error in form.sistema_nomina.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+
+    <div class="mb-3">
+      {{ form.tabla_prenomina.label_tag }}
+      <div class="d-flex gap-2">
+        {{ form.tabla_prenomina }}
+        <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" id="btn-buscar-tabla-prenomina">Buscar tablas…</button>
+      </div>
+      {% for error in form.tabla_prenomina.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+
+    <div class="mb-3">
+      {{ form.codigo.label_tag }}{{ form.codigo }}
+      {% for error in form.codigo.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="mb-3">{{ form.descripcion.label_tag }}{{ form.descripcion }}</div>
+
     <div class="mb-3 position-relative" data-buscador-cuentas="catalogo-cuentas" data-campo-oculto="id_cuenta_diferencia_codigo">
       <label for="buscador_cuenta" class="form-label">Cuenta de diferencia (buscar por código o nombre)</label>
       <input type="text" id="buscador_cuenta" class="form-control" placeholder="ej: gasto operario" autocomplete="off">
       <div class="list-group buscador-resultados d-none position-absolute w-100" style="max-height: 280px; overflow-y: auto;"></div>
     </div>
+    {{ form.cuenta_diferencia_codigo }}
+
+    <div class="mb-3 form-check">
+      {{ form.activo }}
+      {{ form.activo.label_tag }}
+    </div>
+
     <div class="d-flex gap-2">
       <button type="submit" class="btn btn-primary">Guardar</button>
       <a href="{{ cancelar_url }}" class="btn btn-outline-secondary">Cancelar</a>
