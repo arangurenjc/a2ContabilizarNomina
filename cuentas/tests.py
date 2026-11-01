@@ -138,3 +138,67 @@ class ListarConceptosTests(TestCase):
             finally:
                 conn.close()
             self.assertEqual(cur_codigos & excluidos, set())
+
+
+class PlantillaContableViewTests(TestCase):
+    def setUp(self):
+        from pathlib import Path
+        self.data_dir = str(Path(__file__).resolve().parents[1] / "DATA")
+        self.sc = SistemaContable.objects.create(
+            codigo="USD", nombre="Contabilidad USD",
+            ruta_carpeta_trabajo=self.data_dir, ruta_carpeta_exportacion=self.data_dir, dsn_odbc="a2DATA",
+        )
+        self.sn = crear_sistema_nomina()
+
+    def _primera_cuenta(self):
+        from cuentas.catalogo import listar_cuentas
+        return next(c["codigo"] for c in listar_cuentas(self.data_dir) if c["seleccionable"])
+
+    def test_crear_plantilla(self):
+        respuesta = self.client.post(
+            reverse("cuentas:plantilla_nuevo", args=[self.sc.pk]),
+            {
+                "sistema_nomina": self.sn.pk, "tabla_prenomina": "a2Prenomina", "codigo": "P1",
+                "descripcion": "Plantilla principal", "cuenta_diferencia_codigo": self._primera_cuenta(),
+                "activo": "on",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertTrue(PlantillaContable.objects.filter(sistema_contable=self.sc, codigo="P1").exists())
+
+    def test_nombre_de_tabla_invalido_se_rechaza(self):
+        respuesta = self.client.post(
+            reverse("cuentas:plantilla_nuevo", args=[self.sc.pk]),
+            {
+                "sistema_nomina": self.sn.pk, "tabla_prenomina": "a2Prenomina; DROP TABLE x", "codigo": "P1",
+                "cuenta_diferencia_codigo": self._primera_cuenta(), "activo": "on",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.context["form"].errors.get("tabla_prenomina"))
+        self.assertEqual(PlantillaContable.objects.count(), 0)
+
+    def test_editar_plantilla(self):
+        plantilla = crear_plantilla(self.sc, self.sn, codigo="P1")
+        respuesta = self.client.post(
+            reverse("cuentas:plantilla_editar", args=[self.sc.pk, plantilla.pk]),
+            {
+                "sistema_nomina": self.sn.pk, "tabla_prenomina": "a2Prenomina", "codigo": "P1",
+                "descripcion": "Corregida", "cuenta_diferencia_codigo": self._primera_cuenta(), "activo": "on",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        plantilla.refresh_from_db()
+        self.assertEqual(plantilla.descripcion, "Corregida")
+
+    def test_no_se_puede_editar_una_plantilla_de_otro_sistema_contable(self):
+        otro = crear_sistema_contable("VES")
+        plantilla = crear_plantilla(otro, self.sn, codigo="P1")
+        respuesta = self.client.get(reverse("cuentas:plantilla_editar", args=[self.sc.pk, plantilla.pk]))
+        self.assertEqual(respuesta.status_code, 404)
+
+    def test_listado_enlaza_nuevo_y_editar(self):
+        plantilla = crear_plantilla(self.sc, self.sn, codigo="P1")
+        respuesta = self.client.get(reverse("cuentas:plantilla_lista", args=[self.sc.pk]))
+        self.assertContains(respuesta, reverse("cuentas:plantilla_nuevo", args=[self.sc.pk]))
+        self.assertContains(respuesta, reverse("cuentas:plantilla_editar", args=[self.sc.pk, plantilla.pk]))

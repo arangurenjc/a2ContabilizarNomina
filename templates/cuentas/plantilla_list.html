@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="mb-1"><a href="{% url 'configuracion:sistema_contable_lista' %}">&larr; Sistemas contables</a></p>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Plantillas contables — {{ sistema_contable }}</h1>
+  <a href="{% url 'cuentas:plantilla_nuevo' sistema_contable_id %}" class="btn btn-primary">+ Nuevo</a>
+</div>
+
+{% regroup plantillas by sistema_nomina as grupos_sistema_nomina %}
+{% for grupo in grupos_sistema_nomina %}
+  <div class="panel mb-3">
+    <h2 class="h5 mb-3">{{ grupo.grouper }}</h2>
+    <ul class="lista-registros mb-0">
+      {% for plantilla in grupo.list %}
+        <li>
+          <div>
+            <span class="mono registro-codigo">{{ plantilla.codigo }}</span>
+            {{ plantilla.descripcion }}
+          </div>
+          <div class="registro-acciones">
+            <a href="#">Mapeos</a>
+            <a href="{% url 'cuentas:plantilla_editar' sistema_contable_id plantilla.pk %}">Editar</a>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+{% empty %}
+  <p class="vacio">No hay plantillas contables configuradas para este sistema contable.</p>
+{% endfor %}
+{% endblock %}

@@ -1,7 +1,9 @@
 from django import forms
 
+from configuracion.models import SistemaNomina
 from cuentas.catalogo import listar_cuentas
-from cuentas.models import MapeoCuenta
+from cuentas.models import MapeoCuenta, PlantillaContable
+from nomina.lectura import PATRON_TABLA_VALIDA
 
 
 class MapeoCuentaForm(forms.ModelForm):
@@ -32,3 +34,26 @@ class MapeoCuentaForm(forms.ModelForm):
             ],
             widget=forms.HiddenInput(),
         )
+
+
+class PlantillaContableForm(forms.ModelForm):
+    class Meta:
+        model = PlantillaContable
+        fields = ["sistema_nomina", "tabla_prenomina", "codigo", "descripcion", "cuenta_diferencia_codigo", "activo"]
+
+    def __init__(self, *args, sistema_contable=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.sistema_contable = sistema_contable
+        self.fields["sistema_nomina"].queryset = SistemaNomina.objects.filter(activo=True)
+        cuentas = listar_cuentas(sistema_contable.ruta_carpeta_trabajo, sistema_contable.dsn_odbc)
+        self.cuentas_lista = cuentas
+        self.fields["cuenta_diferencia_codigo"] = forms.ChoiceField(
+            choices=[(c["codigo"], f"{c['codigo']} - {c['descripcion']}") for c in cuentas if c["seleccionable"]],
+            widget=forms.HiddenInput(), required=False,
+        )
+
+    def clean_tabla_prenomina(self):
+        valor = self.cleaned_data["tabla_prenomina"]
+        if not PATRON_TABLA_VALIDA.fullmatch(valor):
+            raise forms.ValidationError("Nombre de tabla inválido — use solo letras, números y guion bajo.")
+        return valor

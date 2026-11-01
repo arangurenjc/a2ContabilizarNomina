@@ -3,8 +3,8 @@ from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, ListView, UpdateView
 
 from configuracion.models import SistemaContable
-from cuentas.forms import MapeoCuentaForm
-from cuentas.models import MapeoCuenta
+from cuentas.forms import MapeoCuentaForm, PlantillaContableForm
+from cuentas.models import MapeoCuenta, PlantillaContable
 
 
 class _SistemaContableEnUrlMixin:
@@ -71,3 +71,40 @@ class MapeoCuentaUpdateView(_SistemaContableEnUrlMixin, UpdateView):
 
     def get_success_url(self):
         return reverse("cuentas:mapeo_lista", args=[self.kwargs["sistema_contable_id"]])
+
+
+class PlantillaContableListView(ListView):
+    template_name = "cuentas/plantilla_list.html"
+    context_object_name = "plantillas"
+
+    def get_queryset(self):
+        return PlantillaContable.objects.filter(
+            sistema_contable_id=self.kwargs["sistema_contable_id"]
+        ).select_related("sistema_nomina").order_by("sistema_nomina_id", "codigo")
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["sistema_contable_id"] = self.kwargs["sistema_contable_id"]
+        contexto["sistema_contable"] = get_object_or_404(SistemaContable, pk=self.kwargs["sistema_contable_id"])
+        return contexto
+
+
+class PlantillaContableCreateView(_SistemaContableEnUrlMixin, CreateView):
+    form_class = PlantillaContableForm
+    template_name = "cuentas/plantilla_form.html"
+    extra_context = {"titulo": "Nueva plantilla contable"}
+
+    def get_success_url(self):
+        return reverse("cuentas:plantilla_lista", args=[self.kwargs["sistema_contable_id"]])
+
+
+class PlantillaContableUpdateView(_SistemaContableEnUrlMixin, UpdateView):
+    form_class = PlantillaContableForm
+    template_name = "cuentas/plantilla_form.html"
+    extra_context = {"titulo": "Editar plantilla contable"}
+
+    def get_queryset(self):
+        return PlantillaContable.objects.filter(sistema_contable_id=self.kwargs["sistema_contable_id"])
+
+    def get_success_url(self):
+        return reverse("cuentas:plantilla_lista", args=[self.kwargs["sistema_contable_id"]])

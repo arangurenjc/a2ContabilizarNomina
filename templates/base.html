@@ -76,9 +76,31 @@ el script lo usa desde cualquier página que tenga un input de ruta.
   </div>
 </div>
 
+{% comment %}
+Modal reutilizable del buscador de tablas de prenómina (ver
+static/js/buscador-tabla-prenomina.js). Vive acá, igual que modalExplorador,
+para que el script lo use desde cualquier página con un campo
+tabla_prenomina.
+{% endcomment %}
+<div class="modal fade" id="modalTablaPrenomina" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Elegir tabla de prenómina</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body" id="tablaPrenominaContenido"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 <script src="{% static 'js/sidebar.js' %}"></script>
 <script src="{% static 'js/explorador-carpetas.js' %}"></script>
+<script src="{% static 'js/buscador-tabla-prenomina.js' %}"></script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>
