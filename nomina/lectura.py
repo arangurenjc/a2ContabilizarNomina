@@ -1,3 +1,8 @@
+import re
+
+PATRON_TABLA_VALIDA = re.compile(r"^[A-Za-z0-9_]+$")
+
+
 def _filas_a_dicts(cursor) -> list[dict]:
     columnas = [c[0] for c in cursor.description]
     return [dict(zip(columnas, fila)) for fila in cursor.fetchall()]
@@ -12,11 +17,13 @@ def leer_conceptos(conn) -> list[dict]:
     return _filas_a_dicts(cur)
 
 
-def leer_prenomina(conn) -> list[dict]:
+def leer_prenomina(conn, tabla: str) -> list[dict]:
+    if not PATRON_TABLA_VALIDA.fullmatch(tabla):
+        raise ValueError(f"Nombre de tabla de prenómina inválido: {tabla!r}")
     cur = conn.cursor()
     cur.execute(
-        "SELECT FPN_TIPO, FPN_CONCEPTO, FPN_INTEGRANTE, FPN_MONTO "
-        "FROM a2Prenomina WHERE FPN_TIPO IN (0, 1)"
+        f"SELECT FPN_TIPO, FPN_CONCEPTO, FPN_INTEGRANTE, FPN_MONTO "
+        f"FROM {tabla} WHERE FPN_TIPO IN (0, 1)"
     )
     return _filas_a_dicts(cur)
 
