@@ -25,12 +25,12 @@ class GenerarExcelTests(unittest.TestCase):
 
 class ExportarPreliminarExcelViewTests(TestCase):
     def test_exportar_preliminar_excel_devuelve_xlsx(self):
-        _, sistema_contable, tipo_nomina = sembrar_sistemas()
+        sistema_nomina, _, plantilla = sembrar_sistemas()
 
         respuesta = self.client.get(reverse("procesos:preliminar_excel"), {
             "periodo": "2026-10",
-            "tipo_nomina": tipo_nomina.pk,
-            "sistema_contable": sistema_contable.pk,
+            "sistema_nomina": sistema_nomina.pk,
+            "plantilla": plantilla.pk,
         })
 
         self.assertEqual(respuesta.status_code, 200)
@@ -42,9 +42,9 @@ class ExportarPreliminarExcelViewTests(TestCase):
 
 class ExportarHistorialExcelViewTests(TestCase):
     def test_exportar_historial_excel_devuelve_xlsx(self):
-        _, sistema_contable, tipo_nomina = sembrar_sistemas()
+        _, _, plantilla = sembrar_sistemas()
         corrida = CorridaNomina.objects.create(
-            periodo="2026-10", tipo_nomina=tipo_nomina, sistema_contable=sistema_contable, asiento_dbisam_id="5",
+            periodo="2026-10", plantilla=plantilla, asiento_dbisam_id="5",
         )
         CorridaNominaDetalle.objects.create(
             corrida=corrida, concepto_codigo="001", concepto_descripcion="Sueldo",

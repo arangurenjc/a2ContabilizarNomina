@@ -1,11 +1,13 @@
 from django import forms
 
-from configuracion.models import SistemaContable
+from configuracion.models import SistemaNomina
+from cuentas.models import PlantillaContable
 
 
 class PreliminarForm(forms.Form):
     periodo = forms.CharField(max_length=20)
-    sistema_contable = forms.ModelChoiceField(queryset=SistemaContable.objects.filter(activo=True))
+    sistema_nomina = forms.ModelChoiceField(queryset=SistemaNomina.objects.filter(activo=True))
+    plantilla = forms.ModelChoiceField(queryset=PlantillaContable.objects.filter(activo=True))
 
 
 class GrabarForm(PreliminarForm):

@@ -20,22 +20,22 @@ from procesos.models import CorridaNomina, CorridaNominaDetalle
 TOLERANCIA_TOTALES = 0.01
 
 
-def calcular_resumen_corrida(tipo_nomina, sistema_contable):
-    sistema_nomina = tipo_nomina.sistema_nomina
+def calcular_resumen_corrida(plantilla):
+    sistema_nomina = plantilla.sistema_nomina
     conn = conectar(sistema_nomina.ruta_carpeta_trabajo, sistema_nomina.dsn_odbc)
     try:
         conceptos = leer_conceptos(conn)
-        prenomina = leer_prenomina(conn)
+        prenomina = leer_prenomina(conn, plantilla.tabla_prenomina)
         distribucion = leer_distribucion(conn)
     finally:
         conn.close()
 
     errores_distribucion = validar_porcentajes_distribucion(prenomina, distribucion)
     lineas_calculo = calcular_resumen(conceptos, prenomina, distribucion)
-    resumen = construir_resumen(lineas_calculo, sistema_contable, tipo_nomina)
+    resumen = construir_resumen(lineas_calculo, plantilla)
 
     if not resumen.pendientes:
-        _validar_cuentas_contra_catalogo(resumen, sistema_contable)
+        _validar_cuentas_contra_catalogo(resumen, plantilla.sistema_contable)
 
     return resumen, errores_distribucion
 
@@ -73,9 +73,7 @@ def preliminar(request):
         form = PreliminarForm(request.GET or None)
 
     if form.is_bound and form.is_valid():
-        resumen, errores_distribucion = calcular_resumen_corrida(
-            form.cleaned_data["tipo_nomina"], form.cleaned_data["sistema_contable"]
-        )
+        resumen, errores_distribucion = calcular_resumen_corrida(form.cleaned_data["plantilla"])
 
     return render(request, "procesos/preliminar.html", {
         "form": form,
@@ -89,13 +87,12 @@ def grabar(request):
     if request.method != "POST" or not form.is_valid():
         return render(request, "procesos/preliminar.html", {"form": form, "resumen": None, "errores_distribucion": []})
 
-    tipo_nomina = form.cleaned_data["tipo_nomina"]
-    sistema_contable = form.cleaned_data["sistema_contable"]
+    plantilla = form.cleaned_data["plantilla"]
     periodo = form.cleaned_data["periodo"]
     numero = form.cleaned_data["numero"]
     fecha = form.cleaned_data["fecha"]
 
-    resumen, errores_distribucion = calcular_resumen_corrida(tipo_nomina, sistema_contable)
+    resumen, errores_distribucion = calcular_resumen_corrida(plantilla)
 
     def reenviar_al_preliminar():
         return render(request, "procesos/preliminar.html", {
@@ -115,7 +112,9 @@ def grabar(request):
         form.add_error(None, "Los montos cambiaron desde la vista previa — revise de nuevo antes de grabar")
         return reenviar_al_preliminar()
 
-    conn = conectar(sistema_contable.ruta_carpeta_exportacion, sistema_contable.dsn_odbc, autocommit=False)
+    conn = conectar(
+        plantilla.sistema_contable.ruta_carpeta_exportacion, plantilla.sistema_contable.dsn_odbc, autocommit=False,
+    )
     try:
         # NUMERO es la clave primaria de a2ContabDiario: reusar un número ya
         # existente hace fallar el INSERT con un error crudo del driver (500 sin
@@ -133,7 +132,7 @@ def grabar(request):
 
     try:
         numero_grabado = grabar_asiento(
-            conn, numero, f"Nómina {tipo_nomina.nombre} periodo {periodo}", resumen.lineas, fecha,
+            conn, numero, f"Nómina {plantilla.sistema_nomina.nombre} periodo {periodo}", resumen.lineas, fecha,
         )
     except Exception:
         conn.rollback()
@@ -143,8 +142,7 @@ def grabar(request):
 
     with transaction.atomic():
         corrida = CorridaNomina.objects.create(
-            periodo=periodo, tipo_nomina=tipo_nomina, sistema_contable=sistema_contable,
-            asiento_dbisam_id=numero_grabado,
+            periodo=periodo, plantilla=plantilla, asiento_dbisam_id=numero_grabado,
         )
         CorridaNominaDetalle.objects.bulk_create([
             CorridaNominaDetalle(
@@ -164,7 +162,7 @@ def exportar_preliminar_excel(request):
     if not form.is_valid():
         return redirect(reverse("procesos:preliminar"))
 
-    resumen, _ = calcular_resumen_corrida(form.cleaned_data["tipo_nomina"], form.cleaned_data["sistema_contable"])
+    resumen, _ = calcular_resumen_corrida(form.cleaned_data["plantilla"])
     contenido = generar_excel([
         {
             "concepto": l.concepto_descripcion, "centro_costo": l.tipo_centro_costo,
