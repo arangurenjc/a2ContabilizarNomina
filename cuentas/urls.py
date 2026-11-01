@@ -5,6 +5,7 @@ from cuentas import views
 app_name = "cuentas"
 
 urlpatterns = [
+    path("plantillas/", views.PlantillaContableResumenListView.as_view(), name="plantilla_resumen"),
     path(
         "plantillas/<int:sistema_contable_id>/<int:plantilla_id>/mapeos/",
         views.MapeoCuentaListView.as_view(), name="mapeo_lista",

@@ -102,6 +102,28 @@ class MapeoCuentaUpdateView(_PlantillaEnUrlMixin, UpdateView):
         return reverse("cuentas:mapeo_lista", args=[self.kwargs["sistema_contable_id"], self.kwargs["plantilla_id"]])
 
 
+class PlantillaContableResumenListView(ListView):
+    """
+    Punto de entrada único a las plantillas contables desde el menú lateral
+    (ya no se llega acá navegando primero a un sistema contable: los sistemas
+    contables son datos de referencia, la plantilla se organiza por sistema de
+    nómina). Lista TODAS las plantillas de TODOS los sistemas contables,
+    agrupadas por sistema de nómina.
+    """
+    template_name = "cuentas/plantilla_resumen.html"
+    context_object_name = "plantillas"
+
+    def get_queryset(self):
+        return PlantillaContable.objects.select_related(
+            "sistema_nomina", "sistema_contable"
+        ).order_by("sistema_nomina_id", "codigo")
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["sistemas_contables"] = SistemaContable.objects.filter(activo=True).order_by("nombre")
+        return contexto
+
+
 class PlantillaContableListView(ListView):
     template_name = "cuentas/plantilla_list.html"
     context_object_name = "plantillas"

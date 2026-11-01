@@ -13,9 +13,6 @@
         {{ sistema.nombre }}
       </div>
       <div class="registro-acciones">
-        {% if es_contable %}
-          <a href="{% url 'cuentas:plantilla_lista' sistema.pk %}">Plantillas contables</a>
-        {% endif %}
         <a href="{% url url_editar sistema.pk %}">Editar</a>
       </div>
     </li>

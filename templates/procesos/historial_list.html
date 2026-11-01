@@ -1,23 +1,41 @@
 {% extends "base.html" %}
 {% block content %}
 <h1 class="h3 mb-3">Historial</h1>
-<div class="table-responsive panel p-0">
-  <table class="table-ledger mb-0">
-    <thead>
-      <tr><th>Periodo</th><th>Plantilla</th><th>Fecha</th><th>Asiento</th></tr>
-    </thead>
-    <tbody>
-      {% for corrida in corridas %}
-      <tr>
-        <td><a href="{% url 'procesos:historial_detalle' corrida.pk %}">{{ corrida.periodo }}</a></td>
-        <td>{{ corrida.plantilla }}</td>
-        <td>{{ corrida.fecha_grabado }}</td>
-        <td class="mono">{{ corrida.asiento_dbisam_id }}</td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="4" class="text-body-secondary">No hay corridas grabadas todavía.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
+
+{% comment %}
+Agrupado por sistema de nómina y, dentro de cada uno, por plantilla contable
+-- así se ve de un vistazo qué nóminas/plantillas se han procesado, en vez
+de una lista plana donde hay que leer cada fila para saber de dónde vino.
+{% endcomment %}
+{% regroup corridas by plantilla.sistema_nomina as grupos_sistema_nomina %}
+{% for grupo_nomina in grupos_sistema_nomina %}
+  <div class="panel mb-3">
+    <h2 class="h5 mb-3">{{ grupo_nomina.grouper }}</h2>
+    {% regroup grupo_nomina.list by plantilla as grupos_plantilla %}
+    {% for grupo_plantilla in grupos_plantilla %}
+      <h3 class="h6 text-body-secondary mb-2">
+        {{ grupo_plantilla.grouper.codigo }} — {{ grupo_plantilla.grouper.descripcion }}
+        <span class="mono">({{ grupo_plantilla.grouper.sistema_contable }})</span>
+      </h3>
+      <div class="table-responsive mb-3">
+        <table class="table-ledger mb-0">
+          <thead>
+            <tr><th>Periodo</th><th>Fecha</th><th>Asiento</th></tr>
+          </thead>
+          <tbody>
+            {% for corrida in grupo_plantilla.list %}
+            <tr>
+              <td><a href="{% url 'procesos:historial_detalle' corrida.pk %}">{{ corrida.periodo }}</a></td>
+              <td>{{ corrida.fecha_grabado }}</td>
+              <td class="mono">{{ corrida.asiento_dbisam_id }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endfor %}
+  </div>
+{% empty %}
+  <p class="vacio">No hay corridas grabadas todavía.</p>
+{% endfor %}
 {% endblock %}

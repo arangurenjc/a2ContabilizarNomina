@@ -6,17 +6,39 @@
 <div class="panel" style="max-width: 540px;">
   <form method="post">
     {% csrf_token %}
-    {{ form.as_p }}
+    {% comment %}
+    Orden pedido por el usuario: primero el concepto de nómina, luego el
+    centro de costo, y al final la cuenta contable -- por eso los campos se
+    renderizan uno por uno en vez de con `form.as_p` (que seguiría el orden
+    de Meta.fields). `concepto_codigo`/`concepto_descripcion`/
+    `cuenta_contable_codigo` son campos ocultos (los llenan los buscadores);
+    solo `tipo_centro_costo` y `activo` son visibles.
+    {% endcomment %}
     <div class="mb-3 position-relative" data-buscador-conceptos="catalogo-conceptos" data-campo-oculto="id_concepto_codigo" data-campo-oculto-descripcion="id_concepto_descripcion">
       <label for="buscador_concepto" class="form-label">Concepto de nómina (buscar por código o nombre)</label>
       <input type="text" id="buscador_concepto" class="form-control" placeholder="ej: sueldo" autocomplete="off">
       <div class="list-group buscador-resultados d-none position-absolute w-100" style="max-height: 280px; overflow-y: auto;"></div>
     </div>
+    {{ form.concepto_codigo }}
+    {{ form.concepto_descripcion }}
+
+    <div class="mb-3">
+      {{ form.tipo_centro_costo.label_tag }}
+      {{ form.tipo_centro_costo }}
+    </div>
+
     <div class="mb-3 position-relative" data-buscador-cuentas="catalogo-cuentas" data-campo-oculto="id_cuenta_contable_codigo">
       <label for="buscador_cuenta" class="form-label">Cuenta contable (buscar por código o nombre)</label>
       <input type="text" id="buscador_cuenta" class="form-control" placeholder="ej: gasto operario" autocomplete="off">
       <div class="list-group buscador-resultados d-none position-absolute w-100" style="max-height: 280px; overflow-y: auto;"></div>
     </div>
+    {{ form.cuenta_contable_codigo }}
+
+    <div class="mb-3 form-check">
+      {{ form.activo }}
+      {{ form.activo.label_tag }}
+    </div>
+
     <div class="d-flex gap-2">
       <button type="submit" class="btn btn-primary">Guardar</button>
       <a href="{{ cancelar_url }}" class="btn btn-outline-secondary">Cancelar</a>

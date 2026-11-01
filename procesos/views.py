@@ -193,7 +193,16 @@ class HistorialListView(ListView):
     model = CorridaNomina
     template_name = "procesos/historial_list.html"
     context_object_name = "corridas"
-    ordering = ["-fecha_grabado"]
+
+    def get_queryset(self):
+        # Orden necesario para que los dos `{% regroup %}` anidados del
+        # template (por sistema de nómina, luego por plantilla) agrupen bien
+        # -- regroup asume que las filas del mismo grupo ya están
+        # consecutivas, no ordena por su cuenta. Dentro de cada plantilla, la
+        # corrida más reciente primero.
+        return CorridaNomina.objects.select_related(
+            "plantilla", "plantilla__sistema_nomina", "plantilla__sistema_contable"
+        ).order_by("plantilla__sistema_nomina_id", "plantilla_id", "-fecha_grabado")
 
 
 class HistorialDetalleView(DetailView):

@@ -30,9 +30,9 @@
       <span class="app-sidebar-collapse-icon">&laquo;</span>
     </button>
     <nav class="app-sidebar-nav">
-      <a class="app-sidebar-item" href="{% url 'procesos:preliminar' %}" title="Ver preliminar">
+      <a class="app-sidebar-item" href="{% url 'procesos:preliminar' %}" title="Contabilizar Nóminas">
         <span class="app-sidebar-icon">{% include "icons/preliminar.html" %}</span>
-        <span class="app-sidebar-label">Ver preliminar</span>
+        <span class="app-sidebar-label">Contabilizar Nóminas</span>
       </a>
       <a class="app-sidebar-item" href="{% url 'procesos:historial' %}" title="Historial">
         <span class="app-sidebar-icon">{% include "icons/historial.html" %}</span>
@@ -45,6 +45,10 @@
       <a class="app-sidebar-item" href="{% url 'configuracion:sistema_contable_lista' %}" title="Sistemas contables">
         <span class="app-sidebar-icon">{% include "icons/sistemas_contables.html" %}</span>
         <span class="app-sidebar-label">Sistemas contables</span>
+      </a>
+      <a class="app-sidebar-item" href="{% url 'cuentas:plantilla_resumen' %}" title="Plantilla Contable">
+        <span class="app-sidebar-icon">{% include "icons/plantilla_contable.html" %}</span>
+        <span class="app-sidebar-label">Plantilla Contable</span>
       </a>
     </nav>
   </aside>

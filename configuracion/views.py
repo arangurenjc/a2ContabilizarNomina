@@ -22,7 +22,6 @@ class SistemaNominaListView(ListView):
         contexto["titulo"] = "Sistemas de Nómina"
         contexto["url_nuevo"] = reverse("configuracion:sistema_nomina_nuevo")
         contexto["url_editar"] = "configuracion:sistema_nomina_editar"
-        contexto["es_contable"] = False
         return contexto
 
 
@@ -52,10 +51,6 @@ class SistemaContableListView(ListView):
         contexto["titulo"] = "Sistemas Contables"
         contexto["url_nuevo"] = reverse("configuracion:sistema_contable_nuevo")
         contexto["url_editar"] = "configuracion:sistema_contable_editar"
-        # Solo los sistemas contables tienen mapeo de cuentas y cuenta de
-        # diferencia asociados (ambos listados requieren el id en la URL, por eso
-        # se enlazan por fila acá y no en el menú global).
-        contexto["es_contable"] = True
         return contexto
 
 

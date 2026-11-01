@@ -159,6 +159,31 @@ class HistorialViewTests(TestCase):
         respuesta_detalle = self.client.get(reverse("procesos:historial_detalle", args=[corrida.pk]))
         self.assertEqual(respuesta_detalle.status_code, 200)
 
+    def test_historial_agrupa_por_sistema_de_nomina_y_plantilla(self):
+        """
+        El historial debe permitir ver de un vistazo qué plantillas/nóminas se
+        procesaron, no solo una lista plana de corridas sueltas.
+        """
+        sistema_nomina_1, sistema_contable, plantilla_1 = sembrar_sistemas()
+        sistema_nomina_2 = SistemaNomina.objects.create(
+            codigo="GERENCIA", nombre="Gerencia", ruta_carpeta_trabajo=DATA_DIR, dsn_odbc="a2DATA",
+        )
+        plantilla_2 = PlantillaContable.objects.create(
+            sistema_contable=sistema_contable, sistema_nomina=sistema_nomina_2,
+            tabla_prenomina="a2Prenomina", codigo="P2",
+        )
+        CorridaNomina.objects.create(periodo="2026-10", plantilla=plantilla_1, asiento_dbisam_id="A1")
+        CorridaNomina.objects.create(periodo="2026-11", plantilla=plantilla_2, asiento_dbisam_id="A2")
+
+        respuesta = self.client.get(reverse("procesos:historial"))
+        contenido = respuesta.content.decode("utf-8")
+        self.assertIn(str(sistema_nomina_1), contenido)
+        self.assertIn(str(sistema_nomina_2), contenido)
+        self.assertIn(plantilla_1.codigo, contenido)
+        self.assertIn(plantilla_2.codigo, contenido)
+        self.assertIn("A1", contenido)
+        self.assertIn("A2", contenido)
+
 
 class GrabarViewTests(TestCase):
     def setUp(self):
