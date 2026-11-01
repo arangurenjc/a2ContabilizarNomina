@@ -3,30 +3,8 @@ from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, ListView, UpdateView
 
 from configuracion.models import SistemaContable
-from cuentas.forms import CuentaDiferenciaForm, MapeoCuentaForm, TipoNominaForm
-from cuentas.models import CuentaDiferencia, MapeoCuenta, TipoNomina
-
-
-class TipoNominaListView(ListView):
-    model = TipoNomina
-    template_name = "cuentas/tiponomina_list.html"
-    context_object_name = "tipos"
-
-
-class TipoNominaCreateView(CreateView):
-    model = TipoNomina
-    form_class = TipoNominaForm
-    template_name = "cuentas/tiponomina_form.html"
-    success_url = reverse_lazy("cuentas:tiponomina_lista")
-    extra_context = {"titulo": "Nuevo tipo de nómina", "cancelar_url": success_url}
-
-
-class TipoNominaUpdateView(UpdateView):
-    model = TipoNomina
-    form_class = TipoNominaForm
-    template_name = "cuentas/tiponomina_form.html"
-    success_url = reverse_lazy("cuentas:tiponomina_lista")
-    extra_context = {"titulo": "Editar tipo de nómina", "cancelar_url": success_url}
+from cuentas.forms import MapeoCuentaForm
+from cuentas.models import MapeoCuenta
 
 
 class _SistemaContableEnUrlMixin:
@@ -93,38 +71,3 @@ class MapeoCuentaUpdateView(_SistemaContableEnUrlMixin, UpdateView):
 
     def get_success_url(self):
         return reverse("cuentas:mapeo_lista", args=[self.kwargs["sistema_contable_id"]])
-
-
-class CuentaDiferenciaListView(ListView):
-    template_name = "cuentas/diferencia_list.html"
-    context_object_name = "diferencias"
-
-    def get_queryset(self):
-        return CuentaDiferencia.objects.filter(sistema_contable_id=self.kwargs["sistema_contable_id"])
-
-    def get_context_data(self, **kwargs):
-        contexto = super().get_context_data(**kwargs)
-        contexto["sistema_contable_id"] = self.kwargs["sistema_contable_id"]
-        contexto["sistema_contable"] = get_object_or_404(SistemaContable, pk=self.kwargs["sistema_contable_id"])
-        return contexto
-
-
-class CuentaDiferenciaCreateView(_SistemaContableEnUrlMixin, CreateView):
-    form_class = CuentaDiferenciaForm
-    template_name = "cuentas/diferencia_form.html"
-    extra_context = {"titulo": "Nueva cuenta de diferencia"}
-
-    def get_success_url(self):
-        return reverse("cuentas:diferencia_lista", args=[self.kwargs["sistema_contable_id"]])
-
-
-class CuentaDiferenciaUpdateView(_SistemaContableEnUrlMixin, UpdateView):
-    form_class = CuentaDiferenciaForm
-    template_name = "cuentas/diferencia_form.html"
-    extra_context = {"titulo": "Editar cuenta de diferencia"}
-
-    def get_queryset(self):
-        return CuentaDiferencia.objects.filter(sistema_contable_id=self.kwargs["sistema_contable_id"])
-
-    def get_success_url(self):
-        return reverse("cuentas:diferencia_lista", args=[self.kwargs["sistema_contable_id"]])

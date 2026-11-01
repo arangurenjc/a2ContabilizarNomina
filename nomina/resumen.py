@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 
-from cuentas.models import CuentaDiferencia, MapeoCuenta
+from cuentas.models import MapeoCuenta
 from nomina.calculo import BUCKET_CONSOLIDADO, LineaResumen
 
 

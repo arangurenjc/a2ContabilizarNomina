@@ -1,18 +1,14 @@
 from django.db import models
 
-from configuracion.models import SistemaContable
-from cuentas.models import TipoNomina
-
 
 class CorridaNomina(models.Model):
     periodo = models.CharField(max_length=20)
-    tipo_nomina = models.ForeignKey(TipoNomina, on_delete=models.PROTECT, related_name="corridas")
-    sistema_contable = models.ForeignKey(SistemaContable, on_delete=models.PROTECT, related_name="corridas")
+    plantilla = models.ForeignKey("cuentas.PlantillaContable", on_delete=models.PROTECT, related_name="corridas")
     fecha_grabado = models.DateTimeField(auto_now_add=True)
     asiento_dbisam_id = models.CharField(max_length=30)
 
     def __str__(self):
-        return f"{self.periodo} / {self.tipo_nomina} / {self.sistema_contable}"
+        return f"{self.periodo} / {self.plantilla}"
 
 
 class CorridaNominaDetalle(models.Model):
