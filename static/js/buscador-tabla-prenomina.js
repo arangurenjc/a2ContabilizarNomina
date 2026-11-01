@@ -10,6 +10,12 @@ document.addEventListener("DOMContentLoaded", function () {
   var selectNomina = document.getElementById("id_sistema_nomina");
 
   boton.addEventListener("click", function () {
+    if (!selectNomina.value) {
+      contenido.innerHTML = "";
+      contenido.textContent = "Elige primero un sistema de nómina.";
+      modal.show();
+      return;
+    }
     contenido.innerHTML = "Buscando…";
     fetch("/configuracion/listar-tablas-prenomina/?sistema_nomina_id=" + encodeURIComponent(selectNomina.value))
       .then(function (respuesta) { return respuesta.json(); })
@@ -30,6 +36,10 @@ document.addEventListener("DOMContentLoaded", function () {
           });
           contenido.appendChild(item);
         });
+      })
+      .catch(function () {
+        contenido.innerHTML = "";
+        contenido.textContent = "No se pudo buscar tablas — intenta de nuevo.";
       });
     modal.show();
   });

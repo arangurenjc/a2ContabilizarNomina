@@ -158,6 +158,23 @@ class ListarTablasPrenominaTests(TestCase):
     def test_carpeta_inexistente_no_lanza_error(self):
         self.assertEqual(_listar_tablas_prenomina(r"C:\no\existe\esta\carpeta"), [])
 
+    def test_oserror_generico_no_lanza_excepcion(self):
+        # os.listdir() puede lanzar un OSError genérico que no es
+        # FileNotFoundError ni PermissionError (p. ej. [WinError 21] "The
+        # device is not ready" en una unidad sin medio). Antes del fix, el
+        # except solo capturaba esas dos subclases y esto se colaba como un
+        # 500 crudo hacia el endpoint JSON (dejando el modal de "Buscando…"
+        # del cliente colgado para siempre). Se simula con mock porque
+        # provocar un OSError real de forma barata y portable en un test
+        # no es viable.
+        from unittest import mock
+
+        with mock.patch(
+            "configuracion.views.os.listdir",
+            side_effect=OSError("[WinError 21] The device is not ready"),
+        ):
+            self.assertEqual(_listar_tablas_prenomina(self.carpeta), [])
+
     def test_vista_requiere_sistema_nomina_valido(self):
         respuesta = self.client.get(reverse("configuracion:listar_tablas_prenomina"), {"sistema_nomina_id": "999"})
         self.assertEqual(respuesta.status_code, 404)

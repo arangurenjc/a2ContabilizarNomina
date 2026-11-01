@@ -67,3 +67,18 @@ class PlantillaContableForm(forms.ModelForm):
         if not PATRON_TABLA_VALIDA.fullmatch(valor):
             raise forms.ValidationError("Nombre de tabla inválido — use solo letras, números y guion bajo.")
         return valor
+
+    def clean(self):
+        # `sistema_contable` no es un campo del formulario (se inyecta en
+        # self.instance en __init__, arriba), así que Django.
+        # UniqueConstraint.validate() lo salta en silencio al validar el
+        # ModelForm — sin este clean(), un código duplicado dentro del mismo
+        # sistema contable llega intacto al INSERT y DBISAM/SQLite lo rechaza
+        # con un IntegrityError crudo (500), no con un error de formulario.
+        cleaned_data = super().clean()
+        codigo = cleaned_data.get("codigo")
+        if codigo and PlantillaContable.objects.filter(
+            sistema_contable=self.instance.sistema_contable, codigo=codigo,
+        ).exclude(pk=self.instance.pk).exists():
+            self.add_error("codigo", "Ya existe una plantilla con ese código para este sistema contable.")
+        return cleaned_data

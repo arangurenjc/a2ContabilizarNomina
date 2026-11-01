@@ -69,6 +69,17 @@ class PlantillaContableTests(TestCase):
         with self.assertRaises(ProtectedError):
             sn.delete()
 
+    def test_str_incluye_el_sistema_de_nomina(self):
+        # Las pantallas de historial colapsaron a una sola columna
+        # `{{ corrida.plantilla }}`; si __str__ no incluye el sistema de
+        # nómina, no hay forma de distinguir desde esa pantalla de qué
+        # sistema de nómina vino la corrida.
+        sc = crear_sistema_contable()
+        sn = crear_sistema_nomina("EMPLEADOS")
+        plantilla = crear_plantilla(sc, sn, codigo="P1")
+        self.assertIn(str(sn), str(plantilla))
+        self.assertIn("Nómina EMPLEADOS", str(plantilla))
+
 
 class MapeoCuentaTests(TestCase):
     def test_mapeo_unico_por_plantilla_concepto_y_bucket(self):
@@ -190,6 +201,20 @@ class PlantillaContableViewTests(TestCase):
         self.assertEqual(respuesta.status_code, 302)
         plantilla.refresh_from_db()
         self.assertEqual(plantilla.descripcion, "Corregida")
+
+    def test_codigo_duplicado_en_el_mismo_sistema_contable_es_error_de_formulario_no_500(self):
+        crear_plantilla(self.sc, self.sn, codigo="P1")
+        respuesta = self.client.post(
+            reverse("cuentas:plantilla_nuevo", args=[self.sc.pk]),
+            {
+                "sistema_nomina": self.sn.pk, "tabla_prenomina": "a2Prenomina", "codigo": "P1",
+                "descripcion": "Otra", "cuenta_diferencia_codigo": self._primera_cuenta(),
+                "activo": "on",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.context["form"].errors.get("codigo"))
+        self.assertEqual(PlantillaContable.objects.filter(sistema_contable=self.sc, codigo="P1").count(), 1)
 
     def test_no_se_puede_editar_una_plantilla_de_otro_sistema_contable(self):
         otro = crear_sistema_contable("VES")

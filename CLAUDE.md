@@ -41,10 +41,10 @@ Two kinds of package, deliberately kept apart:
   - `dbisam/conexion.py` — `conectar(carpeta, dsn="a2DATA", autocommit=True)`, the single place that builds a DBISAM connection.
   - `nomina/lectura.py` — reads `a2Concepto` / `a2Prenomina` / `a2NominaDetalle`, returns lists of dicts.
   - `nomina/calculo.py` — `calcular_resumen(conceptos, prenomina, distribucion)` and `validar_porcentajes_distribucion(prenomina, distribucion, tolerancia=0.01)`. Pure functions, no DB and no Django.
-  - `nomina/resumen.py` — `construir_resumen(lineas_calculo, sistema_contable, tipo_nomina)`; resolves accounts via the SQLite mapping, adds the balancing "diferencia" line. (This one *does* import the Django ORM — noted as a minor layering wart, deferred.)
+  - `nomina/resumen.py` — `construir_resumen(lineas_calculo, plantilla)`; resolves accounts via `plantilla.mapeos` and the balancing account via `plantilla.cuenta_diferencia_codigo`, adds the balancing "diferencia" line. It does **not** import the Django ORM (or `cuentas.models`) at all — it only touches the `plantilla` object passed in, which the caller already resolved. (Verified by reading the file; if this changes again, correct this note.)
   - `nomina/escritura.py` — `grabar_asiento(conn, numero, descripcion, lineas, fecha, tipo=2) -> str`; the only code that writes to DBISAM.
   - `cuentas/catalogo.py` — reads the read-only `a2CCuentas` account catalog.
-- **Django apps** — `configuracion` (`SistemaNomina` / `SistemaContable` CRUD), `cuentas` (`TipoNomina` / `MapeoCuenta` / `CuentaDiferencia` CRUD), `procesos` (preliminar, grabar, historial, Excel export), `config` (settings/urls/wsgi).
+- **Django apps** — `configuracion` (`SistemaNomina` / `SistemaContable` CRUD), `cuentas` (`PlantillaContable` / `MapeoCuenta` CRUD — one `PlantillaContable` per sistema contable × sistema de nómina × tabla de prenómina, nesting its `MapeoCuenta` rows), `procesos` (preliminar, grabar, historial, Excel export), `config` (settings/urls/wsgi).
 
 Templates live in the project-level `templates/` directory (not per app).
 
@@ -64,7 +64,7 @@ Each "system" (3 payroll folders, 2 accounting folders) is a separate DBISAM **f
 ### Key tables
 
 - `a2Concepto` — payment-concept catalog. `FCO_CODIGO` (5-digit codes, e.g. `10000`), `FCO_TIPO` (0 = asignación, 1 = deducción), `FCO_DESCRIPCION`, `FCO_BONIFICABLE`.
-- `a2Prenomina` — computed payroll per worker and concept. `FPN_CONCEPTO` (→ `FCO_CODIGO`), `FPN_INTEGRANTE` (worker id), `FPN_MONTO`. **Overwritten by every new payroll run** and has no period/date column — hence the SQLite snapshot in `CorridaNomina`/`CorridaNominaDetalle`.
+- `a2Prenomina` — computed payroll per worker and concept. `FPN_CONCEPTO` (→ `FCO_CODIGO`), `FPN_INTEGRANTE` (worker id), `FPN_MONTO`. **Overwritten by every new payroll run** and has no period/date column — hence the SQLite snapshot in `CorridaNomina`/`CorridaNominaDetalle`. The table actually read at runtime is **not** hardcoded as `"a2Prenomina"` — it is `PlantillaContable.tabla_prenomina`, normally `"a2Prenomina"` but configurable per plantilla. A sistema de nómina folder can hold more than one "tipo prenómina" table (e.g. `a2PrenominaQuincenal`); any `*.dat` file in that folder whose name contains `"prenomina"` (case-insensitive) is discoverable via `configuracion:listar_tablas_prenomina` and selectable when creating/editing a `PlantillaContable`. All such tables are assumed to share `a2Prenomina`'s columns (`FPN_TIPO`, `FPN_CONCEPTO`, `FPN_INTEGRANTE`, `FPN_MONTO`) — confirmed by the user, not re-detected per table. The table name is interpolated into SQL text (never bound as a `?` parameter, since DBISAM can't bind an identifier), so it is validated against `nomina.lectura.PATRON_TABLA_VALIDA` (`^[A-Za-z0-9_]+$`) before use — the only identifier in the codebase handled this way.
 - `a2NominaDetalle` — per-worker constants. The `XPOPE`/`XPADM`/`XPVTA` ones hold cost-center distribution percentages in `FNM_VALORDEFECTO` (0–100). Other `XP%` constants exist (`XP01P`, `XP02P`) and are **unrelated to the accounting entry — ignore them**.
 - `a2CCuentas` — chart of accounts. **Read-only, never written.**
 - `a2ContabDiario` / `a2ContabDiarioMov` — journal entry header / lines, written only in the accounting system's **export folder**.
@@ -79,8 +79,8 @@ Reference SQL (validated by the user, superseded by the Python implementation): 
    - Deducciones are distributed this way **only when `FCO_BONIFICABLE = 1`**.
    - Resulting zero amounts are dropped.
 3. **Consolidated bucket:** deducciones with `FCO_BONIFICABLE = 0` (e.g. SSO, BANAVIH) are posted as one amount, not split by cost center.
-4. Results are grouped by concept + bucket (OPE/ADM/VTA/CONSOLIDADO) and each combination is resolved to an account via `MapeoCuenta`, per accounting system. A missing mapping is reported as a *pendiente* and blocks saving.
-5. **Balancing:** debits − credits is posted as one extra line on the configured `CuentaDiferencia` for (`tipo_nomina`, `sistema_contable`), so the entry always closes at zero.
+4. Results are grouped by concept + bucket (OPE/ADM/VTA/CONSOLIDADO) and each combination is resolved to an account via the chosen `PlantillaContable`'s `MapeoCuenta` rows (`plantilla.mapeos`). A missing mapping is reported as a *pendiente* and blocks saving.
+5. **Balancing:** debits − credits is posted as one extra line on `PlantillaContable.cuenta_diferencia_codigo` (a plain `CharField`, not a separate model — there is no longer a `CuentaDiferencia` model), so the entry always closes at zero. An empty `cuenta_diferencia_codigo` is reported as a *pendiente*, same as the rest of this list.
 6. For each worker in the current run, `XPOPE + XPADM + XPVTA` must sum to 100% **and** each individual percentage must be within [0, 100]. A worker with no distribution rows at all counts as 0% and is flagged. Validation is scoped to workers actually present in `a2Prenomina` for this run, not every worker in the folder.
 7. An empty run (zero calculation lines) is reported as a *pendiente* and cannot be saved — never write a header with no detail rows.
 

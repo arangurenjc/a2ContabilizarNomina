@@ -33,7 +33,7 @@ class PlantillaContable(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.codigo} ({self.sistema_contable})"
+        return f"{self.codigo} — {self.sistema_nomina} → {self.sistema_contable}"
 
 
 class MapeoCuenta(models.Model):

@@ -104,6 +104,25 @@ class PreliminarViewTests(TestCase):
         self.assertIn("total_debito_previsualizado", contenido)
         self.assertIn("total_credito_previsualizado", contenido)
 
+    def test_sistema_nomina_que_no_corresponde_a_la_plantilla_es_error_de_formulario(self):
+        # El filtrado del <select> de plantillas por sistema_nomina es solo
+        # JS en el cliente (plantilla-selector.js); un GET/POST armado a mano
+        # (o un selector desincronizado) puede mandar un sistema_nomina que
+        # no es el real de la plantilla elegida. Sin cross-validación en el
+        # formulario, calcular_resumen_corrida() seguía funcionando bien
+        # (usa plantilla.sistema_nomina, no el valor posteado), pero el
+        # encabezado impreso y el contexto confiaban en el valor inconsistente.
+        otro_sistema_nomina = SistemaNomina.objects.create(
+            codigo="OTRO", nombre="Otro", ruta_carpeta_trabajo=DATA_DIR, dsn_odbc="a2DATA",
+        )
+        _, _, plantilla = sembrar_sistemas()
+        respuesta = self.client.get(reverse("procesos:preliminar"), {
+            "periodo": "2026-10", "sistema_nomina": otro_sistema_nomina.pk, "plantilla": plantilla.pk,
+        })
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIsNone(respuesta.context["resumen"])
+        self.assertTrue(respuesta.context["form"].errors)
+
     def test_select_de_plantilla_trae_el_sistema_de_nomina_para_filtrar_en_el_cliente(self):
         sistema_nomina, _, plantilla = sembrar_sistemas()
         respuesta = self.client.get(reverse("procesos:preliminar"))
@@ -122,7 +141,11 @@ class PreliminarViewTests(TestCase):
         })
         resumen = respuesta.context["resumen"]
         self.assertFalse(resumen.cuadra)
-        self.assertIn(f"La cuenta {codigo_inexistente} ya no existe en el catálogo contable", resumen.pendientes)
+        # assertEqual (no assertIn): confirma que esta es la ÚNICA pendiente,
+        # no solo una entre varias posibles.
+        self.assertEqual(
+            resumen.pendientes, [f"La cuenta {codigo_inexistente} ya no existe en el catálogo contable"],
+        )
         self.assertNotContains(respuesta, "Grabar asiento")
 
 
@@ -191,6 +214,13 @@ class GrabarViewTests(TestCase):
             cur = conn.cursor()
             cur.execute("SELECT FECHA FROM a2ContabDiario WHERE NUMERO = ?", "TEST300")
             self.assertEqual(cur.fetchone()[0].isoformat(), "2026-01-15")
+
+            # Las líneas de detalle deben llevar la misma fecha que el
+            # encabezado, no solo el encabezado mismo.
+            cur.execute("SELECT DISTINCT FECHA FROM a2ContabDiarioMov WHERE NUMERO = ?", "TEST300")
+            fechas_detalle = [fila[0] for fila in cur.fetchall()]
+            self.assertEqual(len(fechas_detalle), 1)
+            self.assertEqual(fechas_detalle[0].isoformat(), "2026-01-15")
         finally:
             conn.close()
 
@@ -211,9 +241,12 @@ class GrabarViewTests(TestCase):
         )
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta.context["form"].errors["numero"], ["Ya existe un comprobante con ese número"])
+        self.assertContains(respuesta, "Ya existe un comprobante con ese número")
         self.assertEqual(CorridaNomina.objects.count(), 0)
 
     def test_totales_cambiados_desde_el_preliminar_bloquean_la_grabacion(self):
+        from dbisam.conexion import conectar
+
         plantilla, resumen = self._sembrar_corrida_grabable()
         respuesta = self.client.post(
             reverse("procesos:grabar"),
@@ -225,3 +258,69 @@ class GrabarViewTests(TestCase):
             ["Los montos cambiaron desde la vista previa — revise de nuevo antes de grabar"],
         )
         self.assertEqual(CorridaNomina.objects.count(), 0)
+
+        # No basta con que no se creara el CorridaNomina en SQLite: tampoco
+        # debe haberse escrito nada en la carpeta de exportación DBISAM para
+        # ese número.
+        conn = conectar(self.carpeta_temporal, "a2DATA")
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT COUNT(*) FROM a2ContabDiario WHERE NUMERO = ?", "TEST200")
+            self.assertEqual(cur.fetchone()[0], 0)
+        finally:
+            conn.close()
+
+
+class TablaPrenominaPorPlantillaTests(TestCase):
+    """
+    Los 83 tests que existían antes de esta clase todos usan
+    tabla_prenomina="a2Prenomina" — si alguien volviera a hardcodear ese
+    nombre en procesos/views.py::calcular_resumen_corrida (en vez de leer
+    plantilla.tabla_prenomina), la suite entera seguiría en verde. Esta clase
+    copia a2Prenomina a una segunda tabla (siguiendo el mismo truco de
+    nomina/tests/test_lectura.py::test_no_lee_de_otra_tabla_del_mismo_esquema),
+    la vacía, y comprueba que apuntar una plantilla a esa copia vacía hace que
+    el preliminar reporte "No hay movimientos" aunque la tabla real
+    a2Prenomina de la misma carpeta sí tenga datos — probando que se lee la
+    tabla de la propia plantilla, no un nombre fijo.
+    """
+
+    def setUp(self):
+        self.carpeta_temporal = tempfile.mkdtemp(prefix="dbisam_test_tabla_otra_")
+        for archivo in Path(DATA_DIR).iterdir():
+            if archivo.name != "dbisam.lck":
+                shutil.copy(archivo, self.carpeta_temporal)
+
+    def tearDown(self):
+        shutil.rmtree(self.carpeta_temporal, ignore_errors=True)
+
+    def test_plantilla_lee_su_propia_tabla_prenomina_no_una_fija(self):
+        from dbisam.conexion import conectar
+
+        for extension in (".dat", ".idx", ".blb"):
+            origen = Path(self.carpeta_temporal) / f"a2Prenomina{extension}"
+            destino = Path(self.carpeta_temporal) / f"a2PrenominaOtra{extension}"
+            if origen.exists():
+                shutil.copy(origen, destino)
+
+        conn = conectar(self.carpeta_temporal, "a2DATA")
+        try:
+            cur = conn.cursor()
+            cur.execute("DELETE FROM a2PrenominaOtra")
+            conn.commit()
+            cur.execute("SELECT COUNT(*) FROM a2Prenomina")
+            self.assertGreater(cur.fetchone()[0], 0)
+        finally:
+            conn.close()
+
+        sistema_nomina, _, plantilla = sembrar_sistemas(self.carpeta_temporal)
+        plantilla.tabla_prenomina = "a2PrenominaOtra"
+        plantilla.save()
+
+        respuesta = self.client.get(reverse("procesos:preliminar"), {
+            "periodo": "2026-10", "sistema_nomina": sistema_nomina.pk, "plantilla": plantilla.pk,
+        })
+        self.assertEqual(respuesta.status_code, 200)
+        resumen = respuesta.context["resumen"]
+        self.assertIsNotNone(resumen)
+        self.assertIn("No hay movimientos", resumen.pendientes[0])

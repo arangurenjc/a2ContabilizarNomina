@@ -14,7 +14,7 @@
         {% for p in form.fields.plantilla.queryset %}
           <option value="{{ p.pk }}" data-sistema-nomina="{{ p.sistema_nomina_id }}"
                   {% if form.plantilla.value|stringformat:"s" == p.pk|stringformat:"s" %}selected{% endif %}>
-            {{ p.codigo }} — {{ p }}
+            {{ p }}
           </option>
         {% endfor %}
       </select>

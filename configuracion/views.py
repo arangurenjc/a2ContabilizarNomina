@@ -161,7 +161,12 @@ def explorar_carpetas(request):
 def _listar_tablas_prenomina(ruta_carpeta: str) -> list[str]:
     try:
         archivos = os.listdir(ruta_carpeta)
-    except (FileNotFoundError, PermissionError):
+    except OSError:
+        # FileNotFoundError y PermissionError son subclases de OSError;
+        # os.listdir() también puede lanzar un OSError genérico (p. ej.
+        # [WinError 21] "The device is not ready" en una unidad sin medio),
+        # y antes se colaba como un 500 crudo en este endpoint JSON, dejando
+        # el modal de "Buscando…" del cliente colgado para siempre.
         return []
     return sorted(
         (
