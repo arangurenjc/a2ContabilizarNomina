@@ -1,32 +1,60 @@
 {% comment %}
 Fragmento cargado por AJAX dentro del modal "Elegir carpeta" (ver
-static/js/explorador-carpetas.js). `data-ruta-actual` es cómo el JS sabe qué
-ruta está mostrando ahora, para poder escribirla cuando se confirme.
+static/js/explorador-carpetas.js). Imita el explorador de archivos de
+Windows: panel izquierdo con accesos directos a las unidades, barra de
+direcciones con tramos clicables arriba del listado, y clic simple
+selecciona / doble clic entra a la carpeta -- igual que el diálogo "Seleccionar
+carpeta" nativo. `data-ruta-actual` es cómo el JS sabe qué ruta está mostrando
+ahora (para "Usar esta carpeta" si no hay nada seleccionado); `data-carpeta-padre`
+sólo existe cuando hay a dónde subir, para habilitar/deshabilitar el botón.
 {% endcomment %}
-<div data-ruta-actual="{{ ruta_actual }}">
-  {% if error %}
-    <div class="alert alert-warning py-2 px-3 mb-2">{{ error }}</div>
-  {% endif %}
-  <p class="mono small text-body-secondary mb-2">{{ ruta_actual|default:"Unidades disponibles" }}</p>
-
-  <div class="list-group explorador-lista" style="max-height: 320px; overflow-y: auto;">
-    {% if carpeta_padre is not None %}
-      <button type="button" class="list-group-item list-group-item-action explorador-carpeta" data-ruta="{{ carpeta_padre }}">
-        &uarr; Subir un nivel
-      </button>
-    {% endif %}
-    {% for entrada in entradas %}
-      <button type="button" class="list-group-item list-group-item-action explorador-carpeta" data-ruta="{{ entrada.ruta }}">
-        &#128193; {{ entrada.nombre }}
-      </button>
-    {% empty %}
-      {% if not error %}
-        <div class="list-group-item text-body-secondary">Sin subcarpetas</div>
-      {% endif %}
-    {% endfor %}
+<div class="explorador" data-ruta-actual="{{ ruta_actual }}"
+     {% if carpeta_padre is not None %}data-carpeta-padre="{{ carpeta_padre }}"{% endif %}>
+  <div class="explorador-barra">
+    <button type="button" class="explorador-nav-btn{% if carpeta_padre is not None %} explorador-ir{% endif %}"
+            {% if carpeta_padre is not None %}data-ruta="{{ carpeta_padre }}"{% else %}disabled{% endif %}
+            title="Subir un nivel">
+      {% include "icons/explorador_subir.html" %}
+    </button>
+    <nav class="explorador-migas" aria-label="Ruta actual">
+      <button type="button" class="explorador-miga explorador-ir" data-ruta="">Equipo</button>
+      {% for miga in migas %}
+        <span class="explorador-miga-sep">&rsaquo;</span>
+        <button type="button" class="explorador-miga explorador-ir" data-ruta="{{ miga.ruta }}">{{ miga.nombre }}</button>
+      {% endfor %}
+    </nav>
   </div>
 
-  <div class="d-flex gap-2 mt-3">
+  {% if error %}
+    <div class="alert alert-warning py-2 px-3 mb-2 mt-2">{{ error }}</div>
+  {% endif %}
+
+  <div class="explorador-cuerpo">
+    <div class="explorador-panel-unidades">
+      <p class="explorador-panel-titulo">Acceso rápido</p>
+      {% for unidad in unidades %}
+        <button type="button" class="explorador-unidad explorador-ir{% if ruta_actual|slice:':2' == unidad.ruta|slice:':2' %} is-activa{% endif %}" data-ruta="{{ unidad.ruta }}">
+          {% include "icons/explorador_disco.html" %}
+          <span>{{ unidad.nombre }}</span>
+        </button>
+      {% endfor %}
+    </div>
+
+    <div class="explorador-panel-lista">
+      {% for entrada in entradas %}
+        <button type="button" class="explorador-fila" data-ruta="{{ entrada.ruta }}">
+          {% include "icons/explorador_carpeta.html" %}
+          <span>{{ entrada.nombre }}</span>
+        </button>
+      {% empty %}
+        {% if not error %}
+          <p class="explorador-vacio">Sin subcarpetas</p>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="d-flex gap-2 mt-2">
     <input type="text" class="form-control form-control-sm mono" id="explorador-ruta-manual"
            value="{{ ruta_actual }}" placeholder="O escribe una ruta directamente (ej: \\servidor\carpeta)">
     <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-ir-ruta">Ir</button>

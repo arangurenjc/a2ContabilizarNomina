@@ -18,7 +18,7 @@ class TipoNominaCreateView(CreateView):
     form_class = TipoNominaForm
     template_name = "cuentas/tiponomina_form.html"
     success_url = reverse_lazy("cuentas:tiponomina_lista")
-    extra_context = {"titulo": "Nuevo tipo de nómina"}
+    extra_context = {"titulo": "Nuevo tipo de nómina", "cancelar_url": success_url}
 
 
 class TipoNominaUpdateView(UpdateView):
@@ -26,7 +26,7 @@ class TipoNominaUpdateView(UpdateView):
     form_class = TipoNominaForm
     template_name = "cuentas/tiponomina_form.html"
     success_url = reverse_lazy("cuentas:tiponomina_lista")
-    extra_context = {"titulo": "Editar tipo de nómina"}
+    extra_context = {"titulo": "Editar tipo de nómina", "cancelar_url": success_url}
 
 
 class _SistemaContableEnUrlMixin:
@@ -48,6 +48,7 @@ class _SistemaContableEnUrlMixin:
         contexto = super().get_context_data(**kwargs)
         contexto["sistema_contable_id"] = self.kwargs["sistema_contable_id"]
         contexto["sistema_contable"] = self.get_sistema_contable()
+        contexto["cancelar_url"] = self.get_success_url()
         return contexto
 
 
@@ -56,12 +57,13 @@ class MapeoCuentaListView(ListView):
     context_object_name = "mapeos"
 
     def get_queryset(self):
-        # Ordenado por concepto_codigo para que `{% regroup %}` pueda agrupar
-        # en el template (regroup asume que las filas del mismo grupo ya están
-        # consecutivas, no ordena por su cuenta).
+        # Ordenado por tipo_nomina y luego por concepto_codigo para que los dos
+        # `{% regroup %}` anidados del template puedan agrupar (regroup asume
+        # que las filas del mismo grupo ya están consecutivas, no ordena por
+        # su cuenta).
         return MapeoCuenta.objects.filter(
             sistema_contable_id=self.kwargs["sistema_contable_id"]
-        ).order_by("concepto_codigo", "tipo_centro_costo")
+        ).select_related("tipo_nomina").order_by("tipo_nomina_id", "concepto_codigo", "tipo_centro_costo")
 
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)

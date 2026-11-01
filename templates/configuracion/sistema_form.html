@@ -5,7 +5,10 @@
   <form method="post">
     {% csrf_token %}
     {{ form.as_p }}
-    <button type="submit" class="btn btn-primary">Guardar</button>
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-primary">Guardar</button>
+      <a href="{{ cancelar_url }}" class="btn btn-outline-secondary">Cancelar</a>
+    </div>
   </form>
 </div>
 {% endblock %}

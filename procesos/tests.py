@@ -59,8 +59,8 @@ def sembrar_mapeos_reales(sistema_contable, tipo_nomina, carpeta, codigo_cuenta=
         codigo_cuenta = primera_cuenta(carpeta)
     for concepto_codigo, tipo_centro_costo in pares_concepto_bucket(carpeta):
         MapeoCuenta.objects.create(
-            sistema_contable=sistema_contable, concepto_codigo=concepto_codigo, concepto_descripcion="x",
-            tipo_centro_costo=tipo_centro_costo, cuenta_contable_codigo=codigo_cuenta,
+            sistema_contable=sistema_contable, tipo_nomina=tipo_nomina, concepto_codigo=concepto_codigo,
+            concepto_descripcion="x", tipo_centro_costo=tipo_centro_costo, cuenta_contable_codigo=codigo_cuenta,
         )
     CuentaDiferencia.objects.create(
         sistema_contable=sistema_contable, tipo_nomina=tipo_nomina, cuenta_contable_codigo=codigo_cuenta,
@@ -184,6 +184,7 @@ class GrabarViewTests(TestCase):
             "tipo_nomina": tipo_nomina.pk,
             "sistema_contable": sistema_contable.pk,
             "numero": numero,
+            "fecha": "2026-10-31",
             "total_debito_previsualizado": resumen.total_debito,
             "total_credito_previsualizado": resumen.total_credito,
         }
@@ -203,6 +204,34 @@ class GrabarViewTests(TestCase):
         self.assertEqual(corrida.periodo, "2026-10")
         self.assertIsNotNone(corrida.asiento_dbisam_id)
         self.assertEqual(corrida.asiento_dbisam_id, "TEST100")
+
+    def test_fecha_elegida_por_el_usuario_se_graba_en_dbisam(self):
+        """
+        La fecha del comprobante la escribe el usuario en el formulario de
+        grabado, no el reloj del servidor: debe ser la que queda en FECHA tanto
+        en el header (a2ContabDiario) como en cada línea (a2ContabDiarioMov).
+        """
+        from dbisam.conexion import conectar
+
+        sistema_contable, tipo_nomina, resumen = self._sembrar_corrida_grabable()
+
+        respuesta = self.client.post(
+            reverse("procesos:grabar"),
+            self._datos_post(sistema_contable, tipo_nomina, resumen, "TEST300", fecha="2026-01-15"),
+        )
+        self.assertEqual(respuesta.status_code, 302)
+
+        conn = conectar(self.carpeta_temporal, "a2DATA")
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT FECHA FROM a2ContabDiario WHERE NUMERO = ?", "TEST300")
+            self.assertEqual(cur.fetchone()[0].isoformat(), "2026-01-15")
+            cur.execute("SELECT DISTINCT FECHA FROM a2ContabDiarioMov WHERE NUMERO = ?", "TEST300")
+            fechas_detalle = cur.fetchall()
+            self.assertEqual(len(fechas_detalle), 1)
+            self.assertEqual(fechas_detalle[0][0].isoformat(), "2026-01-15")
+        finally:
+            conn.close()
 
     def test_numero_duplicado_se_reporta_como_error_de_formulario(self):
         """

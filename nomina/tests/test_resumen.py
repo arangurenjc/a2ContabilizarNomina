@@ -31,8 +31,8 @@ class ConstruirResumenTests(TestCase):
 
     def test_resuelve_cuenta_cuando_hay_mapeo(self):
         MapeoCuenta.objects.create(
-            sistema_contable=self.sistema_contable, concepto_codigo="001", concepto_descripcion="Sueldo",
-            tipo_centro_costo=BUCKET_OPE, cuenta_contable_codigo="5101",
+            sistema_contable=self.sistema_contable, tipo_nomina=self.tipo_nomina, concepto_codigo="001",
+            concepto_descripcion="Sueldo", tipo_centro_costo=BUCKET_OPE, cuenta_contable_codigo="5101",
         )
         # NOTA: se configura también la cuenta de diferencia. Sin ella, esta única línea
         # (700.0 débito / 0.0 crédito) queda desbalanceada y construir_resumen reporta un
@@ -56,8 +56,8 @@ class ConstruirResumenTests(TestCase):
 
     def test_agrega_linea_de_diferencia_cuando_no_cuadra(self):
         MapeoCuenta.objects.create(
-            sistema_contable=self.sistema_contable, concepto_codigo="001", concepto_descripcion="Sueldo",
-            tipo_centro_costo=BUCKET_OPE, cuenta_contable_codigo="5101",
+            sistema_contable=self.sistema_contable, tipo_nomina=self.tipo_nomina, concepto_codigo="001",
+            concepto_descripcion="Sueldo", tipo_centro_costo=BUCKET_OPE, cuenta_contable_codigo="5101",
         )
         # NOTA: también se mapea el concepto "900" (SSO/CONSOLIDADO). Sin este mapeo,
         # construir_resumen reporta un pendiente por falta de cuenta configurada para esa
@@ -65,8 +65,8 @@ class ConstruirResumenTests(TestCase):
         # línea con es_diferencia=True (lo que el "test_agrega_linea_de_diferencia_cuando_no_cuadra"
         # necesita para verificar el cálculo de la diferencia).
         MapeoCuenta.objects.create(
-            sistema_contable=self.sistema_contable, concepto_codigo="900", concepto_descripcion="SSO",
-            tipo_centro_costo="CONSOLIDADO", cuenta_contable_codigo="2201",
+            sistema_contable=self.sistema_contable, tipo_nomina=self.tipo_nomina, concepto_codigo="900",
+            concepto_descripcion="SSO", tipo_centro_costo="CONSOLIDADO", cuenta_contable_codigo="2201",
         )
         CuentaDiferencia.objects.create(
             sistema_contable=self.sistema_contable, tipo_nomina=self.tipo_nomina, cuenta_contable_codigo="2101",
@@ -83,9 +83,31 @@ class ConstruirResumenTests(TestCase):
 
     def test_falta_cuenta_diferencia_se_reporta_como_pendiente(self):
         MapeoCuenta.objects.create(
-            sistema_contable=self.sistema_contable, concepto_codigo="001", concepto_descripcion="Sueldo",
-            tipo_centro_costo=BUCKET_OPE, cuenta_contable_codigo="5101",
+            sistema_contable=self.sistema_contable, tipo_nomina=self.tipo_nomina, concepto_codigo="001",
+            concepto_descripcion="Sueldo", tipo_centro_costo=BUCKET_OPE, cuenta_contable_codigo="5101",
         )
         lineas = [LineaResumen("001", "Sueldo", BUCKET_OPE, 700.0, 0.0)]
         resumen = construir_resumen(lineas, self.sistema_contable, self.tipo_nomina)
+        self.assertFalse(resumen.cuadra)
+
+    def test_mapeo_de_otro_tipo_nomina_no_se_usa(self):
+        """
+        El mismo concepto+centro de costo puede estar mapeado a cuentas
+        distintas según de qué sistema de nómina viene: construir_resumen debe
+        usar solo el mapeo del tipo_nomina de la corrida actual, no cualquiera
+        que coincida en sistema_contable+concepto+bucket.
+        """
+        otro_sistema_nomina = SistemaNomina.objects.create(
+            codigo="GERENCIA", nombre="Gerencia", ruta_carpeta_trabajo=r"C:\z", dsn_odbc="a2DATA",
+        )
+        otro_tipo_nomina = TipoNomina.objects.create(
+            codigo="GERENCIA", nombre="Gerencia", sistema_nomina=otro_sistema_nomina,
+        )
+        MapeoCuenta.objects.create(
+            sistema_contable=self.sistema_contable, tipo_nomina=otro_tipo_nomina, concepto_codigo="001",
+            concepto_descripcion="Sueldo", tipo_centro_costo=BUCKET_OPE, cuenta_contable_codigo="9999",
+        )
+        lineas = [LineaResumen("001", "Sueldo", BUCKET_OPE, 700.0, 0.0)]
+        resumen = construir_resumen(lineas, self.sistema_contable, self.tipo_nomina)
+        self.assertEqual(len(resumen.pendientes), 1)
         self.assertFalse(resumen.cuadra)

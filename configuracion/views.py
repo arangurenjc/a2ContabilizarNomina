@@ -30,7 +30,7 @@ class SistemaNominaCreateView(CreateView):
     form_class = SistemaNominaForm
     template_name = "configuracion/sistema_form.html"
     success_url = reverse_lazy("configuracion:sistema_nomina_lista")
-    extra_context = {"titulo": "Nuevo sistema de nómina"}
+    extra_context = {"titulo": "Nuevo sistema de nómina", "cancelar_url": success_url}
 
 
 class SistemaNominaUpdateView(UpdateView):
@@ -38,7 +38,7 @@ class SistemaNominaUpdateView(UpdateView):
     form_class = SistemaNominaForm
     template_name = "configuracion/sistema_form.html"
     success_url = reverse_lazy("configuracion:sistema_nomina_lista")
-    extra_context = {"titulo": "Editar sistema de nómina"}
+    extra_context = {"titulo": "Editar sistema de nómina", "cancelar_url": success_url}
 
 
 class SistemaContableListView(ListView):
@@ -63,7 +63,7 @@ class SistemaContableCreateView(CreateView):
     form_class = SistemaContableForm
     template_name = "configuracion/sistema_form.html"
     success_url = reverse_lazy("configuracion:sistema_contable_lista")
-    extra_context = {"titulo": "Nuevo sistema contable"}
+    extra_context = {"titulo": "Nuevo sistema contable", "cancelar_url": success_url}
 
 
 class SistemaContableUpdateView(UpdateView):
@@ -71,7 +71,37 @@ class SistemaContableUpdateView(UpdateView):
     form_class = SistemaContableForm
     template_name = "configuracion/sistema_form.html"
     success_url = reverse_lazy("configuracion:sistema_contable_lista")
-    extra_context = {"titulo": "Editar sistema contable"}
+    extra_context = {"titulo": "Editar sistema contable", "cancelar_url": success_url}
+
+
+def _listar_unidades():
+    # Ojo: NO usar os.path.exists("X:\\") letra por letra — en una unidad
+    # removible sin medio (CD/DVD vacío) o una unidad de red desconectada,
+    # Windows puede tardar mucho (o colgarse) intentando acceder al
+    # dispositivo. GetLogicalDrives() solo lee un bitmask del sistema, sin
+    # tocar ningún dispositivo.
+    mascara = ctypes.windll.kernel32.GetLogicalDrives()
+    return [
+        {"nombre": f"{letra}:\\", "ruta": f"{letra}:\\"}
+        for i, letra in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        if mascara & (1 << i)
+    ]
+
+
+def _migas_de_ruta(ruta):
+    """
+    Divide una ruta absoluta en los tramos de la barra de direcciones estilo
+    explorador de Windows (cada tramo es clicable y acumula la ruta hasta ahí:
+    "R:\\Project\\WEB" -> [("R:", "R:\\"), ("Project", "R:\\Project\\"), ...]).
+    """
+    migas = []
+    acumulado = ""
+    for parte in ruta.replace("/", "\\").split("\\"):
+        if not parte:
+            continue
+        acumulado = f"{acumulado}{parte}\\"
+        migas.append({"nombre": parte, "ruta": acumulado})
+    return migas
 
 
 def explorar_carpetas(request):
@@ -82,25 +112,20 @@ def explorar_carpetas(request):
     deja que el propio servidor -que sí tiene acceso al disco donde viven las
     carpetas DATA de a2- liste directorios para elegir uno, sin tener que
     escribir la ruta a mano (aunque siempre se puede).
+
+    El panel de unidades ("Acceso rápido") se calcula siempre, no solo cuando
+    la ruta está vacía, para que quede visible como panel de navegación fijo
+    mientras se explora cualquier carpeta -- igual que el panel izquierdo del
+    explorador de Windows.
     """
     ruta = request.GET.get("ruta", "").strip()
     error = None
     entradas = []
     carpeta_padre = None
+    unidades = _listar_unidades()
 
     if not ruta:
-        # Sin ruta: mostrar las unidades disponibles (ej. C:\, R:\).
-        # Ojo: NO usar os.path.exists("X:\\") letra por letra — en una unidad
-        # removible sin medio (CD/DVD vacío) o una unidad de red desconectada,
-        # Windows puede tardar mucho (o colgarse) intentando acceder al
-        # dispositivo. GetLogicalDrives() solo lee un bitmask del sistema, sin
-        # tocar ningún dispositivo.
-        mascara = ctypes.windll.kernel32.GetLogicalDrives()
-        entradas = [
-            {"nombre": f"{letra}:\\", "ruta": f"{letra}:\\"}
-            for i, letra in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-            if mascara & (1 << i)
-        ]
+        entradas = unidades
     else:
         ruta_normalizada = os.path.normpath(ruta)
         if not os.path.isdir(ruta_normalizada):
@@ -127,4 +152,6 @@ def explorar_carpetas(request):
         "entradas": entradas,
         "carpeta_padre": carpeta_padre,
         "error": error,
+        "unidades": unidades,
+        "migas": _migas_de_ruta(ruta) if ruta else [],
     })

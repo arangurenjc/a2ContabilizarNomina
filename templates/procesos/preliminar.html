@@ -126,6 +126,10 @@
           <label for="id_numero_grabar" class="form-label">Número de comprobante</label>
           <input type="text" id="id_numero_grabar" name="numero" maxlength="30" required class="w-100">
         </div>
+        <div class="mb-3">
+          <label for="id_fecha_grabar" class="form-label">Fecha del comprobante</label>
+          <input type="date" id="id_fecha_grabar" name="fecha" value="{% now 'Y-m-d' %}" required class="w-100">
+        </div>
         <button type="submit" class="btn btn-primary">Grabar asiento</button>
       </form>
     </div>

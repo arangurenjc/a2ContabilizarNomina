@@ -22,6 +22,12 @@ class TipoNomina(models.Model):
 
 class MapeoCuenta(models.Model):
     sistema_contable = models.ForeignKey(SistemaContable, on_delete=models.PROTECT, related_name="mapeos_cuenta")
+    # Un mismo sistema contable recibe asientos de varios sistemas de nómina
+    # (Empleados, Operarios, Gerencia...), y cada uno puede necesitar una
+    # cuenta distinta para el mismo concepto/centro de costo -- por eso el
+    # mapeo se configura por (sistema_contable, tipo_nomina), no solo por
+    # sistema_contable. Mismo patrón que ya usa CuentaDiferencia.
+    tipo_nomina = models.ForeignKey(TipoNomina, on_delete=models.PROTECT, related_name="mapeos_cuenta")
     concepto_codigo = models.CharField(max_length=20)
     concepto_descripcion = models.CharField(max_length=200, blank=True)
     tipo_centro_costo = models.CharField(max_length=20, choices=BUCKETS)
@@ -32,8 +38,8 @@ class MapeoCuenta(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["sistema_contable", "concepto_codigo", "tipo_centro_costo"],
-                name="uniq_mapeo_por_sistema_concepto_bucket",
+                fields=["sistema_contable", "tipo_nomina", "concepto_codigo", "tipo_centro_costo"],
+                name="uniq_mapeo_por_sistema_tiponomina_concepto_bucket",
             )
         ]
 

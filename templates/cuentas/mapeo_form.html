@@ -12,7 +12,10 @@
       <input type="text" id="buscador_cuenta" class="form-control" placeholder="ej: gasto operario" autocomplete="off">
       <div class="list-group buscador-resultados d-none position-absolute w-100" style="max-height: 280px; overflow-y: auto;"></div>
     </div>
-    <button type="submit" class="btn btn-primary">Guardar</button>
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-primary">Guardar</button>
+      <a href="{{ cancelar_url }}" class="btn btn-outline-secondary">Cancelar</a>
+    </div>
   </form>
 </div>
 {{ form.cuentas_lista|json_script:"catalogo-cuentas" }}

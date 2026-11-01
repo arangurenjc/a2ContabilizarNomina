@@ -1,5 +1,3 @@
-import datetime
-
 from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -95,6 +93,7 @@ def grabar(request):
     sistema_contable = form.cleaned_data["sistema_contable"]
     periodo = form.cleaned_data["periodo"]
     numero = form.cleaned_data["numero"]
+    fecha = form.cleaned_data["fecha"]
 
     resumen, errores_distribucion = calcular_resumen_corrida(tipo_nomina, sistema_contable)
 
@@ -134,7 +133,7 @@ def grabar(request):
 
     try:
         numero_grabado = grabar_asiento(
-            conn, numero, f"Nómina {tipo_nomina.nombre} periodo {periodo}", resumen.lineas, datetime.date.today(),
+            conn, numero, f"Nómina {tipo_nomina.nombre} periodo {periodo}", resumen.lineas, fecha,
         )
     except Exception:
         conn.rollback()

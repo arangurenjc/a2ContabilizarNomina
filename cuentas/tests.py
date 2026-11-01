@@ -32,29 +32,55 @@ class TipoNominaTests(TestCase):
 
 
 class MapeoCuentaTests(TestCase):
-    def test_mapeo_unico_por_sistema_concepto_y_bucket(self):
+    def test_mapeo_unico_por_sistema_tiponomina_concepto_y_bucket(self):
         sc = crear_sistema_contable()
+        tn = TipoNomina.objects.create(codigo="EMPLEADOS", nombre="Empleados", sistema_nomina=crear_sistema_nomina())
         MapeoCuenta.objects.create(
-            sistema_contable=sc, concepto_codigo="001", concepto_descripcion="Sueldo",
+            sistema_contable=sc, tipo_nomina=tn, concepto_codigo="001", concepto_descripcion="Sueldo",
             tipo_centro_costo="OPE", cuenta_contable_codigo="5101",
         )
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
                 MapeoCuenta.objects.create(
-                    sistema_contable=sc, concepto_codigo="001", concepto_descripcion="Sueldo",
+                    sistema_contable=sc, tipo_nomina=tn, concepto_codigo="001", concepto_descripcion="Sueldo",
                     tipo_centro_costo="OPE", cuenta_contable_codigo="5999",
                 )
 
     def test_mismo_concepto_bucket_en_otro_sistema_contable_si_se_permite(self):
         sc_usd = crear_sistema_contable("USD")
         sc_ves = crear_sistema_contable("VES")
+        tn = TipoNomina.objects.create(codigo="EMPLEADOS", nombre="Empleados", sistema_nomina=crear_sistema_nomina())
         MapeoCuenta.objects.create(
-            sistema_contable=sc_usd, concepto_codigo="001", concepto_descripcion="Sueldo",
+            sistema_contable=sc_usd, tipo_nomina=tn, concepto_codigo="001", concepto_descripcion="Sueldo",
             tipo_centro_costo="OPE", cuenta_contable_codigo="5101",
         )
         MapeoCuenta.objects.create(
-            sistema_contable=sc_ves, concepto_codigo="001", concepto_descripcion="Sueldo",
+            sistema_contable=sc_ves, tipo_nomina=tn, concepto_codigo="001", concepto_descripcion="Sueldo",
             tipo_centro_costo="OPE", cuenta_contable_codigo="51010",
+        )
+        self.assertEqual(MapeoCuenta.objects.count(), 2)
+
+    def test_mismo_concepto_bucket_en_otro_tipo_nomina_del_mismo_sistema_contable_si_se_permite(self):
+        """
+        Un mismo sistema contable recibe asientos de varios sistemas de
+        nómina: el mismo concepto+centro de costo debe poder mapearse a una
+        cuenta distinta según de cuál venga, no solo según el sistema
+        contable destino.
+        """
+        sc = crear_sistema_contable()
+        tn_empleados = TipoNomina.objects.create(
+            codigo="EMPLEADOS", nombre="Empleados", sistema_nomina=crear_sistema_nomina("EMPLEADOS"),
+        )
+        tn_gerencia = TipoNomina.objects.create(
+            codigo="GERENCIA", nombre="Gerencia", sistema_nomina=crear_sistema_nomina("GERENCIA"),
+        )
+        MapeoCuenta.objects.create(
+            sistema_contable=sc, tipo_nomina=tn_empleados, concepto_codigo="001", concepto_descripcion="Sueldo",
+            tipo_centro_costo="OPE", cuenta_contable_codigo="5101",
+        )
+        MapeoCuenta.objects.create(
+            sistema_contable=sc, tipo_nomina=tn_gerencia, concepto_codigo="001", concepto_descripcion="Sueldo",
+            tipo_centro_costo="OPE", cuenta_contable_codigo="5102",
         )
         self.assertEqual(MapeoCuenta.objects.count(), 2)
 
@@ -78,9 +104,11 @@ class MapeoCuentaViewTests(TestCase):
             codigo="USD", nombre="Contabilidad USD",
             ruta_carpeta_trabajo=data_dir, ruta_carpeta_exportacion=data_dir, dsn_odbc="a2DATA",
         )
+        tn = TipoNomina.objects.create(codigo="EMPLEADOS", nombre="Empleados", sistema_nomina=crear_sistema_nomina())
         respuesta = self.client.post(
             reverse("cuentas:mapeo_nuevo", args=[sc.pk]),
             {
+                "tipo_nomina": tn.pk,
                 "concepto_codigo": "001",
                 "concepto_descripcion": "Sueldo básico",
                 "tipo_centro_costo": "OPE",
@@ -137,13 +165,13 @@ class EdicionViewTests(TestCase):
     def test_editar_mapeo_cambia_la_cuenta(self):
         cuentas = self._cuentas()
         mapeo = MapeoCuenta.objects.create(
-            sistema_contable=self.sc, concepto_codigo="10000", concepto_descripcion="Sueldo",
+            sistema_contable=self.sc, tipo_nomina=self.tn, concepto_codigo="10000", concepto_descripcion="Sueldo",
             tipo_centro_costo="OPE", cuenta_contable_codigo=cuentas[0],
         )
         respuesta = self.client.post(
             reverse("cuentas:mapeo_editar", args=[self.sc.pk, mapeo.pk]),
-            {"concepto_codigo": "10000", "concepto_descripcion": "Sueldo", "tipo_centro_costo": "OPE",
-             "cuenta_contable_codigo": cuentas[1], "activo": "on"},
+            {"tipo_nomina": self.tn.pk, "concepto_codigo": "10000", "concepto_descripcion": "Sueldo",
+             "tipo_centro_costo": "OPE", "cuenta_contable_codigo": cuentas[1], "activo": "on"},
         )
         self.assertEqual(respuesta.status_code, 302)
         mapeo.refresh_from_db()
@@ -169,7 +197,7 @@ class EdicionViewTests(TestCase):
     def test_no_se_puede_editar_un_mapeo_de_otro_sistema_contable(self):
         otro = crear_sistema_contable("VES")
         mapeo = MapeoCuenta.objects.create(
-            sistema_contable=otro, concepto_codigo="10000", concepto_descripcion="Sueldo",
+            sistema_contable=otro, tipo_nomina=self.tn, concepto_codigo="10000", concepto_descripcion="Sueldo",
             tipo_centro_costo="OPE", cuenta_contable_codigo="5101",
         )
         respuesta = self.client.get(reverse("cuentas:mapeo_editar", args=[self.sc.pk, mapeo.pk]))
@@ -177,7 +205,7 @@ class EdicionViewTests(TestCase):
 
     def test_listados_enlazan_nuevo_y_editar(self):
         MapeoCuenta.objects.create(
-            sistema_contable=self.sc, concepto_codigo="10000", concepto_descripcion="Sueldo",
+            sistema_contable=self.sc, tipo_nomina=self.tn, concepto_codigo="10000", concepto_descripcion="Sueldo",
             tipo_centro_costo="OPE", cuenta_contable_codigo="5101",
         )
         diferencia = CuentaDiferencia.objects.create(

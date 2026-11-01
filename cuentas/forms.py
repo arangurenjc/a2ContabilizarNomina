@@ -13,11 +13,15 @@ class TipoNominaForm(forms.ModelForm):
 class MapeoCuentaForm(forms.ModelForm):
     class Meta:
         model = MapeoCuenta
-        fields = ["concepto_codigo", "concepto_descripcion", "tipo_centro_costo", "cuenta_contable_codigo", "activo"]
+        fields = [
+            "tipo_nomina", "concepto_codigo", "concepto_descripcion", "tipo_centro_costo",
+            "cuenta_contable_codigo", "activo",
+        ]
 
     def __init__(self, *args, sistema_contable=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.sistema_contable = sistema_contable
+        self.fields["tipo_nomina"].queryset = TipoNomina.objects.filter(activo=True)
         cuentas = listar_cuentas(sistema_contable.ruta_carpeta_trabajo, sistema_contable.dsn_odbc)
         # El campo sigue validando contra el catálogo real (ChoiceField), pero
         # se oculta: la selección real la hace el buscador en JS
@@ -45,6 +49,7 @@ class CuentaDiferenciaForm(forms.ModelForm):
     def __init__(self, *args, sistema_contable=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.sistema_contable = sistema_contable
+        self.fields["tipo_nomina"].queryset = TipoNomina.objects.filter(activo=True)
         cuentas = listar_cuentas(sistema_contable.ruta_carpeta_trabajo, sistema_contable.dsn_odbc)
         self.cuentas_lista = cuentas
         self.fields["cuenta_contable_codigo"] = forms.ChoiceField(

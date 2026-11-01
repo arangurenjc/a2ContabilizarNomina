@@ -6,6 +6,13 @@
 // todos los navegadores), así que el propio servidor -que sí tiene acceso al
 // disco- lista los directorios para elegir uno. La escritura manual de la
 // ruta sigue funcionando igual, el botón es un atajo adicional.
+//
+// Interacción dentro del modal, igual que el diálogo "Seleccionar carpeta" de
+// Windows: clic simple en una fila de la lista la selecciona (resaltada);
+// doble clic, o clic en una miga de la barra de direcciones / unidad del
+// panel izquierdo / botón "Subir", navega de inmediato. "Usar esta carpeta"
+// usa la fila seleccionada si hay una, o la carpeta que se está mostrando si
+// no se seleccionó ninguna.
 document.addEventListener("DOMContentLoaded", function () {
   var modalEl = document.getElementById("modalExplorador");
   if (!modalEl || typeof bootstrap === "undefined") {
@@ -16,6 +23,7 @@ document.addEventListener("DOMContentLoaded", function () {
   var contenido = document.getElementById("explorador-contenido");
   var btnUsar = document.getElementById("btn-usar-carpeta");
   var inputObjetivo = null;
+  var rutaSeleccionada = null;
 
   function rutaMostrada() {
     var marcador = contenido.querySelector("[data-ruta-actual]");
@@ -23,6 +31,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function cargar(ruta) {
+    rutaSeleccionada = null;
     fetch("/configuracion/explorar-carpetas/?ruta=" + encodeURIComponent(ruta || ""))
       .then(function (respuesta) { return respuesta.text(); })
       .then(function (html) { contenido.innerHTML = html; });
@@ -48,11 +57,21 @@ document.addEventListener("DOMContentLoaded", function () {
     input.insertAdjacentElement("afterend", boton);
   });
 
-  // Navegar: clic en una carpeta de la lista, o en "Subir un nivel".
+  // Clic simple: navegar de inmediato (migas, unidades, botón "Subir") o
+  // seleccionar sin entrar (filas de la lista principal).
   contenido.addEventListener("click", function (evento) {
-    var fila = evento.target.closest(".explorador-carpeta");
+    var navegable = evento.target.closest(".explorador-ir");
+    if (navegable) {
+      cargar(navegable.dataset.ruta);
+      return;
+    }
+    var fila = evento.target.closest(".explorador-fila");
     if (fila) {
-      cargar(fila.dataset.ruta);
+      contenido.querySelectorAll(".explorador-fila.is-seleccionada").forEach(function (f) {
+        f.classList.remove("is-seleccionada");
+      });
+      fila.classList.add("is-seleccionada");
+      rutaSeleccionada = fila.dataset.ruta;
       return;
     }
     if (evento.target.id === "btn-ir-ruta") {
@@ -60,6 +79,14 @@ document.addEventListener("DOMContentLoaded", function () {
       if (manual) {
         cargar(manual.value);
       }
+    }
+  });
+
+  // Doble clic en una fila de la lista: entrar a esa carpeta.
+  contenido.addEventListener("dblclick", function (evento) {
+    var fila = evento.target.closest(".explorador-fila");
+    if (fila) {
+      cargar(fila.dataset.ruta);
     }
   });
 
@@ -73,7 +100,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   btnUsar.addEventListener("click", function () {
     if (inputObjetivo) {
-      inputObjetivo.value = rutaMostrada();
+      inputObjetivo.value = rutaSeleccionada || rutaMostrada();
     }
     modal.hide();
   });

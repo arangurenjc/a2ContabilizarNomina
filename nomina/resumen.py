@@ -43,7 +43,9 @@ def construir_resumen(lineas_calculo: list[LineaResumen], sistema_contable, tipo
 
     mapeos = {
         (m.concepto_codigo, m.tipo_centro_costo): m
-        for m in MapeoCuenta.objects.filter(sistema_contable=sistema_contable, activo=True)
+        for m in MapeoCuenta.objects.filter(
+            sistema_contable=sistema_contable, tipo_nomina=tipo_nomina, activo=True,
+        )
     }
 
     for linea in lineas_calculo:
