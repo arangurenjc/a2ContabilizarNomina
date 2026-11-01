@@ -107,3 +107,34 @@ class MapeoCuentaTests(TestCase):
         )
         plantilla.delete()
         self.assertEqual(MapeoCuenta.objects.count(), 0)
+
+
+class ListarConceptosTests(TestCase):
+    def test_solo_devuelve_asignaciones_y_deducciones(self):
+        from pathlib import Path
+
+        from cuentas.catalogo import listar_conceptos
+
+        data_dir = str(Path(__file__).resolve().parents[1] / "DATA")
+        conceptos = listar_conceptos(data_dir)
+        self.assertTrue(conceptos)
+        self.assertTrue(all({"codigo", "descripcion"} <= set(c.keys()) for c in conceptos))
+
+        from dbisam.conexion import conectar
+        conn = conectar(data_dir, "a2DATA")
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT COUNT(*) FROM a2Concepto WHERE FCO_TIPO NOT IN (0, 1)")
+            hay_otros_tipos = cur.fetchone()[0] > 0
+        finally:
+            conn.close()
+        if hay_otros_tipos:
+            cur_codigos = {c["codigo"] for c in conceptos}
+            conn = conectar(data_dir, "a2DATA")
+            try:
+                cur = conn.cursor()
+                cur.execute("SELECT FCO_CODIGO FROM a2Concepto WHERE FCO_TIPO NOT IN (0, 1)")
+                excluidos = {fila[0] for fila in cur.fetchall()}
+            finally:
+                conn.close()
+            self.assertEqual(cur_codigos & excluidos, set())
