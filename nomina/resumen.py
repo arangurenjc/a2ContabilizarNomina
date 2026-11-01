@@ -1,6 +1,5 @@
 from dataclasses import dataclass, field
 
-from cuentas.models import MapeoCuenta
 from nomina.calculo import BUCKET_CONSOLIDADO, LineaResumen
 
 
@@ -27,7 +26,7 @@ class ResumenAsiento:
         return not self.pendientes
 
 
-def construir_resumen(lineas_calculo: list[LineaResumen], sistema_contable, tipo_nomina) -> ResumenAsiento:
+def construir_resumen(lineas_calculo: list[LineaResumen], plantilla) -> ResumenAsiento:
     resumen = ResumenAsiento()
 
     # Sin líneas de cálculo no hay nada que contabilizar: sin este corte,
@@ -43,9 +42,7 @@ def construir_resumen(lineas_calculo: list[LineaResumen], sistema_contable, tipo
 
     mapeos = {
         (m.concepto_codigo, m.tipo_centro_costo): m
-        for m in MapeoCuenta.objects.filter(
-            sistema_contable=sistema_contable, tipo_nomina=tipo_nomina, activo=True,
-        )
+        for m in plantilla.mapeos.filter(activo=True)
     }
 
     for linea in lineas_calculo:
@@ -79,11 +76,9 @@ def construir_resumen(lineas_calculo: list[LineaResumen], sistema_contable, tipo
     if diferencia == 0:
         return resumen
 
-    try:
-        cuenta_diferencia = CuentaDiferencia.objects.get(sistema_contable=sistema_contable, tipo_nomina=tipo_nomina)
-    except CuentaDiferencia.DoesNotExist:
+    if not plantilla.cuenta_diferencia_codigo:
         resumen.pendientes.append(
-            f"Falta configurar la cuenta de diferencia para {tipo_nomina} / {sistema_contable}"
+            f"Falta configurar la cuenta de diferencia para {plantilla}"
         )
         return resumen
 
@@ -91,7 +86,7 @@ def construir_resumen(lineas_calculo: list[LineaResumen], sistema_contable, tipo
         resumen.lineas.append(
             LineaAsiento(
                 concepto_codigo=None, concepto_descripcion="Diferencia (ajuste neto a pagar)",
-                tipo_centro_costo=BUCKET_CONSOLIDADO, cuenta_contable_codigo=cuenta_diferencia.cuenta_contable_codigo,
+                tipo_centro_costo=BUCKET_CONSOLIDADO, cuenta_contable_codigo=plantilla.cuenta_diferencia_codigo,
                 monto_debito=0.0, monto_credito=diferencia, es_diferencia=True,
             )
         )
@@ -100,7 +95,7 @@ def construir_resumen(lineas_calculo: list[LineaResumen], sistema_contable, tipo
         resumen.lineas.append(
             LineaAsiento(
                 concepto_codigo=None, concepto_descripcion="Diferencia (ajuste neto a pagar)",
-                tipo_centro_costo=BUCKET_CONSOLIDADO, cuenta_contable_codigo=cuenta_diferencia.cuenta_contable_codigo,
+                tipo_centro_costo=BUCKET_CONSOLIDADO, cuenta_contable_codigo=plantilla.cuenta_diferencia_codigo,
                 monto_debito=-diferencia, monto_credito=0.0, es_diferencia=True,
             )
         )
