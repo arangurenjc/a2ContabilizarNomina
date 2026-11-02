@@ -35,26 +35,37 @@
       <img src="{% static 'img/icono.png' %}" alt="Procesadora Ecograsas" class="app-sidebar-brand-icon">
     </div>
     <button type="button" class="app-sidebar-collapse-btn" id="btnColapsarSidebar" aria-label="Expandir o contraer el menú">
-      <span class="app-sidebar-collapse-icon">&laquo;</span>
+      <span class="app-sidebar-collapse-icon">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line class="hamburger-line hamburger-line-1" x1="4" y1="7" x2="20" y2="7"></line>
+          <line class="hamburger-line hamburger-line-2" x1="4" y1="12" x2="20" y2="12"></line>
+          <line class="hamburger-line hamburger-line-3" x1="4" y1="17" x2="20" y2="17"></line>
+        </svg>
+      </span>
     </button>
     <nav class="app-sidebar-nav">
-      <a class="app-sidebar-item" href="{% url 'procesos:preliminar' %}" title="Contabilizar Nóminas">
+      {% comment %}
+      Cada ítem tiene su propio color de acento (ícono + borde al pasar el
+      mouse) — inspirado en el menú de "Color Admin" que pidió el usuario,
+      reconstruido con nuestra propia paleta, no copiado de esa plantilla.
+      {% endcomment %}
+      <a class="app-sidebar-item accent-blue" href="{% url 'procesos:preliminar' %}" title="Contabilizar Nóminas">
         <span class="app-sidebar-icon">{% include "icons/preliminar.html" %}</span>
         <span class="app-sidebar-label">Contabilizar Nóminas</span>
       </a>
-      <a class="app-sidebar-item" href="{% url 'procesos:historial' %}" title="Historial">
+      <a class="app-sidebar-item accent-teal" href="{% url 'procesos:historial' %}" title="Historial">
         <span class="app-sidebar-icon">{% include "icons/historial.html" %}</span>
         <span class="app-sidebar-label">Historial</span>
       </a>
-      <a class="app-sidebar-item" href="{% url 'configuracion:sistema_nomina_lista' %}" title="Sistemas de nómina">
+      <a class="app-sidebar-item accent-amber" href="{% url 'configuracion:sistema_nomina_lista' %}" title="Sistemas de nómina">
         <span class="app-sidebar-icon">{% include "icons/sistemas_nomina.html" %}</span>
         <span class="app-sidebar-label">Sistemas de nómina</span>
       </a>
-      <a class="app-sidebar-item" href="{% url 'configuracion:sistema_contable_lista' %}" title="Sistemas contables">
+      <a class="app-sidebar-item accent-violet" href="{% url 'configuracion:sistema_contable_lista' %}" title="Sistemas contables">
         <span class="app-sidebar-icon">{% include "icons/sistemas_contables.html" %}</span>
         <span class="app-sidebar-label">Sistemas contables</span>
       </a>
-      <a class="app-sidebar-item" href="{% url 'cuentas:plantilla_resumen' %}" title="Plantilla Contable">
+      <a class="app-sidebar-item accent-green" href="{% url 'cuentas:plantilla_resumen' %}" title="Plantilla Contable">
         <span class="app-sidebar-icon">{% include "icons/plantilla_contable.html" %}</span>
         <span class="app-sidebar-label">Plantilla Contable</span>
       </a>

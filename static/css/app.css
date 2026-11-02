@@ -49,6 +49,10 @@
   --color-danger-bg: #fbeae8;
   --color-border: #e2e5ea;
   --radius: 0.375rem;
+  /* Fondo del menú lateral: oscuro neutro, independiente del azul de marca
+     (que se queda en la barra superior y los botones) — así los íconos de
+     colores del menú resaltan sobre un fondo que no compite con ellos. */
+  --color-sidebar-bg: #1c2128;
 }
 
 /* ===== Base ===== */
@@ -112,7 +116,7 @@ h1, h2, h3 {
 .app-sidebar {
   flex: 0 0 220px;
   width: 220px;
-  background-color: var(--color-primary);
+  background-color: var(--color-sidebar-bg);
   color: #ffffff;
   transition: flex-basis 0.18s ease, width 0.18s ease;
   overflow: hidden;
@@ -177,19 +181,33 @@ h1, h2, h3 {
 }
 
 .app-sidebar-collapse-icon {
-  display: inline-block;
-  font-size: 1.1rem;
-  transition: transform 0.18s ease;
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
 }
 
-/* Cuando está contraído, la flecha "«" apunta hacia el otro lado y el botón
-   se centra (no hay texto a su izquierda que alinear). */
+/* Cuando está contraído el botón se centra (no hay texto a su izquierda que
+   alinear) y las 3 líneas del ícono se transforman en una "X" -- misma idea
+   del menú "hamburguesa" animado que pidió el usuario, hecha en CSS puro. */
 .app-sidebar.is-collapsed .app-sidebar-collapse-btn {
   justify-content: center;
 }
 
-.app-sidebar.is-collapsed .app-sidebar-collapse-icon {
-  transform: rotate(180deg);
+.hamburger-line {
+  transition: transform 0.2s ease, opacity 0.2s ease;
+  transform-origin: center;
+}
+
+.app-sidebar.is-collapsed .hamburger-line-1 {
+  transform: translateY(5px) rotate(45deg);
+}
+
+.app-sidebar.is-collapsed .hamburger-line-2 {
+  opacity: 0;
+}
+
+.app-sidebar.is-collapsed .hamburger-line-3 {
+  transform: translateY(-5px) rotate(-45deg);
 }
 
 .app-sidebar-nav {
@@ -211,8 +229,22 @@ h1, h2, h3 {
 
 .app-sidebar-item:hover {
   background-color: rgba(255, 255, 255, 0.08);
-  border-left-color: var(--color-accent);
+  border-left-color: var(--item-accent, var(--color-accent));
   color: #ffffff;
+}
+
+/* Un color de acento distinto por ítem (ver clases accent-* en base.html):
+   una sola variable alimenta tanto el ícono como el borde al pasar el mouse,
+   para no repetir el color en dos lugares. Sin clase accent-*, cae al verde
+   genérico (--color-accent). */
+.app-sidebar-item.accent-blue { --item-accent: #4e8ff0; }
+.app-sidebar-item.accent-teal { --item-accent: #2fb6c4; }
+.app-sidebar-item.accent-amber { --item-accent: #e0a23c; }
+.app-sidebar-item.accent-violet { --item-accent: #9b7fe0; }
+.app-sidebar-item.accent-green { --item-accent: var(--color-accent); }
+
+.app-sidebar-item .app-sidebar-icon {
+  color: var(--item-accent, rgba(255, 255, 255, 0.85));
 }
 
 /* Contraído: el ícono queda centrado en el riel angosto y la etiqueta se
@@ -253,7 +285,11 @@ h1, h2, h3 {
 .panel {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  /* Sombra suave tipo "tarjeta de dashboard" en vez de solo un borde plano
+     -- lo que al usuario le gustó de las tarjetas de Color Admin -- sin
+     copiar su diseño exacto. */
+  border-radius: calc(var(--radius) + 0.125rem);
+  box-shadow: 0 1px 2px rgba(27, 36, 48, 0.04), 0 2px 8px rgba(27, 36, 48, 0.06);
   padding: 1.5rem;
 }
 
