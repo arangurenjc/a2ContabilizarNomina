@@ -215,6 +215,57 @@ h1, h2, h3 {
   flex-direction: column;
 }
 
+/* ===== Secciones desplegables (Proceso / Configuración) ===== */
+.app-sidebar-section-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.65rem 1rem;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.app-sidebar-section-toggle:hover {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.app-sidebar-section-chevron {
+  display: inline-flex;
+}
+
+.app-sidebar-section-chevron svg {
+  transition: transform 0.18s ease;
+}
+
+.app-sidebar-section.is-closed .app-sidebar-section-chevron svg {
+  transform: rotate(-90deg);
+}
+
+.app-sidebar-section.is-closed .app-sidebar-section-items {
+  display: none;
+}
+
+.app-sidebar-section-items {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Riel contraído (solo íconos): no tiene sentido desplegar/plegar
+   secciones sin etiquetas de texto — se ocultan los títulos y se fuerza a
+   que todos los ítems queden siempre visibles, sin importar is-closed. */
+.app-sidebar.is-collapsed .app-sidebar-section-toggle {
+  display: none;
+}
+
+.app-sidebar.is-collapsed .app-sidebar-section.is-closed .app-sidebar-section-items {
+  display: flex;
+}
+
 .app-sidebar-item {
   display: flex;
   align-items: center;

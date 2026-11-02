@@ -33,4 +33,39 @@ document.addEventListener("DOMContentLoaded", function () {
       // Nada que hacer: la preferencia simplemente no persiste esta vez.
     }
   });
+
+  // Secciones desplegables del menú (Proceso / Configuración): cada una
+  // recuerda si el usuario la cerró, igual que el riel completo arriba.
+  var secciones = sidebar.querySelectorAll(".app-sidebar-section");
+  secciones.forEach(function (seccion) {
+    var nombre = seccion.getAttribute("data-seccion");
+    var boton = seccion.querySelector(".app-sidebar-section-toggle");
+    if (!nombre || !boton) {
+      return;
+    }
+    var clave = "a2nomina.sidebarSeccion." + nombre;
+
+    function aplicarCerrada(cerrada) {
+      seccion.classList.toggle("is-closed", cerrada);
+      boton.setAttribute("aria-expanded", cerrada ? "false" : "true");
+    }
+
+    var guardada = null;
+    try {
+      guardada = window.localStorage.getItem(clave);
+    } catch (error) {
+      guardada = null;
+    }
+    aplicarCerrada(guardada === "1");
+
+    boton.addEventListener("click", function () {
+      var cerrada = !seccion.classList.contains("is-closed");
+      aplicarCerrada(cerrada);
+      try {
+        window.localStorage.setItem(clave, cerrada ? "1" : "0");
+      } catch (error) {
+        // Nada que hacer: la preferencia simplemente no persiste esta vez.
+      }
+    });
+  });
 });
