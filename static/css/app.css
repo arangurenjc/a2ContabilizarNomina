@@ -34,11 +34,12 @@
   --color-surface: #ffffff;
   --color-ink: #1b2430;
   --color-ink-muted: #5b6675;
-  /* Marca de Procesadora Ecograsas: café del tronco de la palma como color
-     primario, verde de las hojas como acento puntual (nunca como fondo
-     grande — ver .app-sidebar-item:hover y .badge-cuadra). */
-  --color-primary: #2b2019;
-  --color-primary-dark: #1c140f;
+  /* El azul se queda como color primario (pedido explícito del usuario, que
+     no quiso el café del tronco de la palma); el verde de las hojas sí se
+     mantiene como acento puntual — ver .app-sidebar-item:hover y
+     .badge-cuadra. */
+  --color-primary: #1b4f72;
+  --color-primary-dark: #153e59;
   --color-accent: #86bc3b;
   --color-success: #4c7a1a;
   --color-success-bg: #eef6df;
