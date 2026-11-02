@@ -69,7 +69,7 @@ class PreliminarViewTests(TestCase):
             "periodo": "2026-10", "sistema_nomina": sistema_nomina.pk, "plantilla": plantilla.pk,
         })
         self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, "sin cuenta configurada")
+        self.assertContains(respuesta, "concepto nuevo, no configurado en esta plantilla")
         self.assertNotContains(respuesta, "Grabar asiento")
 
     def test_preliminar_con_mapeos_calcula_totales(self):

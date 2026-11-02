@@ -43,7 +43,25 @@ class ConstruirResumenTests(TestCase):
         lineas = [LineaResumen("001", "Sueldo", BUCKET_OPE, 700.0, 0.0)]
         resumen = construir_resumen(lineas, self.plantilla)
         self.assertEqual(len(resumen.pendientes), 1)
+        self.assertEqual(resumen.pendientes[0], "001 - Sueldo: concepto nuevo, no configurado en esta plantilla")
         self.assertFalse(resumen.cuadra)
+
+    def test_concepto_sin_mapeo_en_varios_centros_de_costo_se_reporta_una_sola_vez(self):
+        """
+        Un concepto puede faltar en ADM/OPE/VTA al mismo tiempo (la
+        distribución por centro de costo es decisión del usuario al
+        configurar la plantilla) — el listado de pendientes no debe repetir
+        el mismo concepto una vez por cada centro de costo.
+        """
+        lineas = [
+            LineaResumen("001", "Sueldo", BUCKET_ADM, 300.0, 0.0),
+            LineaResumen("001", "Sueldo", BUCKET_OPE, 400.0, 0.0),
+        ]
+        resumen = construir_resumen(lineas, self.plantilla)
+        self.assertEqual(resumen.pendientes, ["001 - Sueldo: concepto nuevo, no configurado en esta plantilla"])
+        # Las dos líneas del cálculo siguen apareciendo en la tabla (eso no
+        # cambia) — solo el aviso de "pendientes" se deduplica por concepto.
+        self.assertEqual(len(resumen.lineas), 2)
 
     def test_agrega_linea_de_diferencia_cuando_no_cuadra(self):
         self.plantilla.mapeos.create(

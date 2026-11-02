@@ -45,13 +45,22 @@ def construir_resumen(lineas_calculo: list[LineaResumen], plantilla) -> ResumenA
         for m in plantilla.mapeos.filter(activo=True)
     }
 
+    # Un concepto sin mapear puede faltar en varios centros de costo a la vez
+    # (ej. ADM/OPE/VTA del mismo concepto) — eso es un detalle de cómo se
+    # distribuye, decisión del usuario al configurar la plantilla. El listado
+    # de pendientes no debe repetir el mismo concepto una vez por cada centro
+    # de costo: se avisa una sola vez por concepto ("hay un concepto nuevo
+    # sin validar en esta plantilla"), no por cada combinación.
+    conceptos_sin_mapeo_vistos = set()
     for linea in lineas_calculo:
         mapeo = mapeos.get((linea.concepto_codigo, linea.tipo_centro_costo))
         if mapeo is None:
-            resumen.pendientes.append(
-                f"{linea.concepto_codigo} ({linea.tipo_centro_costo}) - {linea.concepto_descripcion}: "
-                "sin cuenta configurada"
-            )
+            if linea.concepto_codigo not in conceptos_sin_mapeo_vistos:
+                conceptos_sin_mapeo_vistos.add(linea.concepto_codigo)
+                resumen.pendientes.append(
+                    f"{linea.concepto_codigo} - {linea.concepto_descripcion}: "
+                    "concepto nuevo, no configurado en esta plantilla"
+                )
             cuenta_codigo = None
         else:
             cuenta_codigo = mapeo.cuenta_contable_codigo
