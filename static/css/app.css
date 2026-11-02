@@ -34,10 +34,14 @@
   --color-surface: #ffffff;
   --color-ink: #1b2430;
   --color-ink-muted: #5b6675;
-  --color-primary: #1b4f72;
-  --color-primary-dark: #153e59;
-  --color-success: #2e7d5b;
-  --color-success-bg: #e8f3ee;
+  /* Marca de Procesadora Ecograsas: café del tronco de la palma como color
+     primario, verde de las hojas como acento puntual (nunca como fondo
+     grande — ver .app-sidebar-item:hover y .badge-cuadra). */
+  --color-primary: #2b2019;
+  --color-primary-dark: #1c140f;
+  --color-accent: #86bc3b;
+  --color-success: #4c7a1a;
+  --color-success-bg: #eef6df;
   --color-warning: #b7791f;
   --color-warning-bg: #fbf2e3;
   --color-danger: #b3261e;
@@ -78,10 +82,20 @@ h1, h2, h3 {
 }
 
 .app-topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   color: #ffffff;
   font-weight: 600;
   letter-spacing: -0.01em;
   text-decoration: none;
+}
+
+.app-topbar-icon {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 /* ===== Layout: riel lateral PERSISTENTE + área de trabajo a la derecha.
@@ -106,6 +120,42 @@ h1, h2, h3 {
 .app-sidebar.is-collapsed {
   flex: 0 0 64px;
   width: 64px;
+}
+
+/* ===== Marca (logo completo expandido / ícono cuadrado contraído) =====
+   Mismo mecanismo de mostrar/ocultar que .app-sidebar-label: ambas imágenes
+   viven siempre en el DOM, el CSS decide cuál se ve según is-collapsed. */
+.app-sidebar-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.app-sidebar-brand-full {
+  width: 140px;
+  height: auto;
+  object-fit: contain;
+}
+
+.app-sidebar-brand-icon {
+  display: none;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.app-sidebar.is-collapsed .app-sidebar-brand {
+  padding: 0.9rem 0;
+}
+
+.app-sidebar.is-collapsed .app-sidebar-brand-full {
+  display: none;
+}
+
+.app-sidebar.is-collapsed .app-sidebar-brand-icon {
+  display: block;
 }
 
 .app-sidebar-collapse-btn {
@@ -150,7 +200,8 @@ h1, h2, h3 {
   display: flex;
   align-items: center;
   gap: 0.85rem;
-  padding: 0.85rem 1rem;
+  padding: 0.85rem 1rem 0.85rem calc(1rem + 3px);
+  border-left: 3px solid transparent;
   color: rgba(255, 255, 255, 0.85);
   text-decoration: none;
   white-space: nowrap;
@@ -159,6 +210,7 @@ h1, h2, h3 {
 
 .app-sidebar-item:hover {
   background-color: rgba(255, 255, 255, 0.08);
+  border-left-color: var(--color-accent);
   color: #ffffff;
 }
 
@@ -681,7 +733,28 @@ h1, h2, h3 {
   display: none;
 }
 
+/* Membrete del asiento impreso: logo + título/metadatos lado a lado.
+   Solo tiene efecto visual al imprimir (ver @media print más abajo, donde
+   .solo-imprimir pasa de display:none a block) — en pantalla no se ve. */
+.membrete-impreso {
+  align-items: center;
+  gap: 1.1rem;
+  border-bottom: 2px solid var(--color-primary);
+  padding-bottom: 0.75rem;
+}
+
+.membrete-impreso img {
+  height: 46px;
+  width: auto;
+  object-fit: contain;
+}
+
 @media print {
+  .membrete-impreso {
+    display: flex !important;
+  }
+
+
   .app-topbar,
   .app-sidebar,
   .no-imprimir {

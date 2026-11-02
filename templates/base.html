@@ -5,12 +5,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titulo %}Asiento Contable de Nómina{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{% static 'img/icono.png' %}">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
 <body>
 <header class="app-topbar">
-  <a class="app-topbar-brand" href="{% url 'procesos:preliminar' %}">Asiento Contable de Nómina</a>
+  <a class="app-topbar-brand" href="{% url 'procesos:preliminar' %}">
+    <img src="{% static 'img/icono.png' %}" alt="" class="app-topbar-icon">
+    <span>Asiento Contable de Nómina</span>
+  </a>
 </header>
 
 <div class="app-layout">
@@ -26,6 +30,10 @@
   más que tocar aquí ni en el CSS/JS).
   {% endcomment %}
   <aside class="app-sidebar" id="appSidebar">
+    <div class="app-sidebar-brand">
+      <img src="{% static 'img/logo.png' %}" alt="Procesadora Ecograsas" class="app-sidebar-brand-full">
+      <img src="{% static 'img/icono.png' %}" alt="Procesadora Ecograsas" class="app-sidebar-brand-icon">
+    </div>
     <button type="button" class="app-sidebar-collapse-btn" id="btnColapsarSidebar" aria-label="Expandir o contraer el menú">
       <span class="app-sidebar-collapse-icon">&laquo;</span>
     </button>

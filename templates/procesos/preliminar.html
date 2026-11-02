@@ -48,14 +48,17 @@
   pero ese formulario se oculta al imprimir, así que el documento impreso
   necesita decir por su cuenta a qué corresponde.
   {% endcomment %}
-  <div class="solo-imprimir mb-3">
-    <h1 class="h4 mb-1">Asiento contable de nómina — vista preliminar</h1>
-    <p class="mb-0">
-      Periodo: {{ form.cleaned_data.periodo }} &middot;
-      Sistema de nómina: {{ form.cleaned_data.sistema_nomina }} &middot;
-      Plantilla contable: {{ form.cleaned_data.plantilla }} &middot;
-      Impreso: {% now "d/m/Y H:i" %}
-    </p>
+  <div class="solo-imprimir mb-3 membrete-impreso">
+    <img src="{% static 'img/logo.png' %}" alt="Procesadora Ecograsas">
+    <div>
+      <h1 class="h4 mb-1">Asiento contable de nómina — vista preliminar</h1>
+      <p class="mb-0">
+        Periodo: {{ form.cleaned_data.periodo }} &middot;
+        Sistema de nómina: {{ form.cleaned_data.sistema_nomina }} &middot;
+        Plantilla contable: {{ form.cleaned_data.plantilla }} &middot;
+        Impreso: {% now "d/m/Y H:i" %}
+      </p>
+    </div>
   </div>
 
   <div class="d-flex justify-content-between align-items-center mb-3">
