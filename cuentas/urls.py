@@ -18,6 +18,10 @@ urlpatterns = [
         "plantillas/<int:sistema_contable_id>/<int:plantilla_id>/mapeos/<int:pk>/editar/",
         views.MapeoCuentaUpdateView.as_view(), name="mapeo_editar",
     ),
+    path(
+        "plantillas/<int:sistema_contable_id>/<int:plantilla_id>/mapeos/<int:pk>/eliminar/",
+        views.MapeoCuentaDeleteView.as_view(), name="mapeo_eliminar",
+    ),
     path("plantillas/<int:sistema_contable_id>/", views.PlantillaContableListView.as_view(), name="plantilla_lista"),
     path(
         "plantillas/<int:sistema_contable_id>/nuevo/",

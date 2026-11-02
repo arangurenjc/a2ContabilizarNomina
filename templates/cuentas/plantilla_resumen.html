@@ -2,9 +2,14 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h1 class="h3 mb-0">Plantilla Contable</h1>
+  {% comment %}
+  Un color distinto por sistema contable (ciclando la paleta) para que el
+  usuario distinga de un vistazo en cuál está creando la plantilla -- antes
+  los dos botones eran azules idénticos, indistinguibles entre sí.
+  {% endcomment %}
   <div class="d-flex gap-2 flex-wrap">
     {% for sc in sistemas_contables %}
-      <a href="{% url 'cuentas:plantilla_nuevo' sc.pk %}" class="btn btn-primary btn-sm">+ Nueva en {{ sc.nombre }}</a>
+      <a href="{% url 'cuentas:plantilla_nuevo' sc.pk %}" class="btn btn-sm {% cycle 'btn-primary' 'btn-success' 'btn-warning' 'btn-danger' %}">+ Nueva en {{ sc.nombre }}</a>
     {% endfor %}
   </div>
 </div>

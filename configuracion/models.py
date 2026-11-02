@@ -4,11 +4,6 @@ from django.db import models
 class SistemaNomina(models.Model):
     codigo = models.CharField(max_length=20, unique=True)
     nombre = models.CharField(max_length=100)
-    ruta_carpeta_sistema = models.CharField(
-        max_length=255, blank=True,
-        help_text="Carpeta donde está instalado el programa a2 Nómina. Solo informativa, "
-                   "la app no la usa para conectarse.",
-    )
     ruta_carpeta_trabajo = models.CharField(
         max_length=255,
         help_text="Carpeta DATA real de este sistema de nómina (donde están A2PRENOMINA, "
@@ -24,11 +19,6 @@ class SistemaNomina(models.Model):
 class SistemaContable(models.Model):
     codigo = models.CharField(max_length=20, unique=True)
     nombre = models.CharField(max_length=100)
-    ruta_carpeta_sistema = models.CharField(
-        max_length=255, blank=True,
-        help_text="Carpeta donde está instalado el programa contable. Solo informativa, "
-                   "la app no la usa para conectarse.",
-    )
     ruta_carpeta_trabajo = models.CharField(
         max_length=255,
         help_text="Carpeta DATA de la empresa en este sistema contable, de donde se lee "

@@ -32,6 +32,7 @@
               </div>
               <div class="registro-acciones">
                 <a href="{% url 'cuentas:mapeo_editar' sistema_contable_id plantilla_id mapeo.pk %}">Editar</a>
+                <a href="{% url 'cuentas:mapeo_eliminar' sistema_contable_id plantilla_id mapeo.pk %}" class="text-danger">Eliminar</a>
               </div>
             </li>
           {% endfor %}

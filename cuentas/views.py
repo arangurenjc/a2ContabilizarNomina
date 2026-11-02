@@ -1,6 +1,6 @@
 from django.shortcuts import get_object_or_404
 from django.urls import reverse, reverse_lazy
-from django.views.generic import CreateView, ListView, UpdateView
+from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
 from configuracion.models import SistemaContable
 from cuentas.forms import MapeoCuentaForm, PlantillaContableForm
@@ -97,6 +97,41 @@ class MapeoCuentaUpdateView(_PlantillaEnUrlMixin, UpdateView):
         # Acotado a la plantilla de la URL: así no se puede editar un mapeo de
         # otra plantilla pasando un pk ajeno.
         return MapeoCuenta.objects.filter(plantilla_id=self.kwargs["plantilla_id"])
+
+    def get_success_url(self):
+        return reverse("cuentas:mapeo_lista", args=[self.kwargs["sistema_contable_id"], self.kwargs["plantilla_id"]])
+
+
+class MapeoCuentaDeleteView(DeleteView):
+    """
+    Borra un mapeo individual (un concepto + un centro de costo). No hace
+    falta una regla especial para "el último centro de costo del
+    concepto": al borrar todos los que tenía, el concepto simplemente deja
+    de aparecer en la lista (el `{% regroup %}` agrupa lo que encuentra).
+
+    No reutiliza `_PlantillaEnUrlMixin`: en Django 4.2, `DeleteView.post()`
+    pasa por `get_form()`/`get_form_kwargs()` con un `ModelForm` vacío
+    autogenerado (no `MapeoCuentaForm`), que no acepta el kwarg `plantilla`
+    que ese mixin inyecta -- inyectarlo acá rompe con un TypeError.
+    """
+    template_name = "cuentas/plantilla_mapeo_confirm_delete.html"
+
+    def get_queryset(self):
+        # Acotado también por el sistema_contable de la URL (no solo la
+        # plantilla), mismo refuerzo que `_PlantillaEnUrlMixin.get_plantilla()`
+        # usa en las demás vistas.
+        return MapeoCuenta.objects.filter(
+            plantilla_id=self.kwargs["plantilla_id"], plantilla__sistema_contable_id=self.kwargs["sistema_contable_id"],
+        )
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["sistema_contable_id"] = self.kwargs["sistema_contable_id"]
+        contexto["plantilla_id"] = self.kwargs["plantilla_id"]
+        contexto["plantilla"] = get_object_or_404(
+            PlantillaContable, pk=self.kwargs["plantilla_id"], sistema_contable_id=self.kwargs["sistema_contable_id"],
+        )
+        return contexto
 
     def get_success_url(self):
         return reverse("cuentas:mapeo_lista", args=[self.kwargs["sistema_contable_id"], self.kwargs["plantilla_id"]])

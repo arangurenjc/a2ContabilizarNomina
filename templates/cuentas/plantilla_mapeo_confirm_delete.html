@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="mb-1"><a href="{% url 'cuentas:mapeo_lista' sistema_contable_id plantilla_id %}">&larr; {{ plantilla }}</a></p>
+<h1 class="h3 mb-3">Eliminar mapeo</h1>
+<div class="panel" style="max-width: 540px;">
+  <p>
+    ¿Eliminar el mapeo de <strong class="mono">{{ object.concepto_codigo }}</strong>
+    ({{ object.concepto_descripcion }}) para el centro de costo
+    <strong>{{ object.tipo_centro_costo }}</strong> &rarr;
+    <span class="mono">{{ object.cuenta_contable_codigo }}</span>?
+  </p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-danger">Eliminar</button>
+      <a href="{% url 'cuentas:mapeo_lista' sistema_contable_id plantilla_id %}" class="btn btn-outline-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

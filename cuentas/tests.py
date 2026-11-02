@@ -279,6 +279,34 @@ class MapeoCuentaViewTests(TestCase):
         mapeo.refresh_from_db()
         self.assertEqual(mapeo.cuenta_contable_codigo, cuentas[1])
 
+    def test_eliminar_mapeo(self):
+        mapeo = MapeoCuenta.objects.create(
+            plantilla=self.plantilla, concepto_codigo=self._primer_concepto(), concepto_descripcion="x",
+            tipo_centro_costo="OPE", cuenta_contable_codigo="5101",
+        )
+        respuesta = self.client.post(reverse("cuentas:mapeo_eliminar", args=[self.sc.pk, self.plantilla.pk, mapeo.pk]))
+        self.assertRedirects(respuesta, reverse("cuentas:mapeo_lista", args=[self.sc.pk, self.plantilla.pk]))
+        self.assertFalse(MapeoCuenta.objects.filter(pk=mapeo.pk).exists())
+
+    def test_eliminar_el_ultimo_centro_de_costo_hace_que_el_concepto_desaparezca_de_la_lista(self):
+        mapeo = MapeoCuenta.objects.create(
+            plantilla=self.plantilla, concepto_codigo=self._primer_concepto(), concepto_descripcion="SUELDO",
+            tipo_centro_costo="OPE", cuenta_contable_codigo="5101",
+        )
+        self.client.post(reverse("cuentas:mapeo_eliminar", args=[self.sc.pk, self.plantilla.pk, mapeo.pk]))
+        respuesta = self.client.get(reverse("cuentas:mapeo_lista", args=[self.sc.pk, self.plantilla.pk]))
+        self.assertContains(respuesta, "No hay mapeos configurados para esta plantilla.")
+
+    def test_no_se_puede_eliminar_un_mapeo_de_otra_plantilla(self):
+        otra_plantilla = crear_plantilla(self.sc, self.sn, codigo="P3")
+        mapeo = MapeoCuenta.objects.create(
+            plantilla=otra_plantilla, concepto_codigo=self._primer_concepto(), concepto_descripcion="x",
+            tipo_centro_costo="OPE", cuenta_contable_codigo="5101",
+        )
+        respuesta = self.client.post(reverse("cuentas:mapeo_eliminar", args=[self.sc.pk, self.plantilla.pk, mapeo.pk]))
+        self.assertEqual(respuesta.status_code, 404)
+        self.assertTrue(MapeoCuenta.objects.filter(pk=mapeo.pk).exists())
+
     def test_no_se_puede_editar_un_mapeo_de_otra_plantilla(self):
         otra_plantilla = crear_plantilla(self.sc, self.sn, codigo="P2")
         mapeo = MapeoCuenta.objects.create(
