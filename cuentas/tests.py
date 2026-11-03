@@ -255,11 +255,69 @@ class MapeoCuentaViewTests(TestCase):
             reverse("cuentas:mapeo_nuevo", args=[self.sc.pk, self.plantilla.pk]),
             {
                 "concepto_codigo": self._primer_concepto(), "concepto_descripcion": "x",
-                "tipo_centro_costo": "OPE", "cuenta_contable_codigo": self._primera_cuenta(), "activo": "on",
+                "cuenta_OPE": self._primera_cuenta(),
             },
         )
         self.assertEqual(respuesta.status_code, 302)
         self.assertEqual(MapeoCuenta.objects.filter(plantilla=self.plantilla).count(), 1)
+
+    def test_crear_mapeo_con_varios_centros_de_costo_a_la_vez(self):
+        # El pedido del usuario: desde la pantalla de creación, fijar más de
+        # un centro de costo para el mismo concepto en un solo envío -- cada
+        # centro queda a su criterio, no obligado a completarlos todos.
+        from cuentas.catalogo import listar_cuentas
+        cuentas = [c["codigo"] for c in listar_cuentas(self.data_dir) if c["seleccionable"]]
+        respuesta = self.client.post(
+            reverse("cuentas:mapeo_nuevo", args=[self.sc.pk, self.plantilla.pk]),
+            {
+                "concepto_codigo": self._primer_concepto(), "concepto_descripcion": "x",
+                "cuenta_OPE": cuentas[0], "cuenta_ADM": cuentas[1],
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        mapeos = MapeoCuenta.objects.filter(plantilla=self.plantilla).order_by("tipo_centro_costo")
+        self.assertEqual(list(mapeos.values_list("tipo_centro_costo", "cuenta_contable_codigo")), [
+            ("ADM", cuentas[1]), ("OPE", cuentas[0]),
+        ])
+
+    def test_crear_mapeo_sin_ningun_centro_de_costo_es_error_de_formulario(self):
+        respuesta = self.client.post(
+            reverse("cuentas:mapeo_nuevo", args=[self.sc.pk, self.plantilla.pk]),
+            {"concepto_codigo": self._primer_concepto(), "concepto_descripcion": "x"},
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.context["form"].errors)
+        self.assertEqual(MapeoCuenta.objects.filter(plantilla=self.plantilla).count(), 0)
+
+    def test_crear_mapeo_actualiza_un_centro_ya_configurado_en_vez_de_duplicarlo(self):
+        from cuentas.catalogo import listar_cuentas
+        cuentas = [c["codigo"] for c in listar_cuentas(self.data_dir) if c["seleccionable"]]
+        concepto = self._primer_concepto()
+        MapeoCuenta.objects.create(
+            plantilla=self.plantilla, concepto_codigo=concepto, concepto_descripcion="x",
+            tipo_centro_costo="OPE", cuenta_contable_codigo=cuentas[0],
+        )
+        respuesta = self.client.post(
+            reverse("cuentas:mapeo_nuevo", args=[self.sc.pk, self.plantilla.pk]),
+            {
+                "concepto_codigo": concepto, "concepto_descripcion": "x",
+                "cuenta_OPE": cuentas[1], "cuenta_ADM": cuentas[0],
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        mapeos = MapeoCuenta.objects.filter(plantilla=self.plantilla, concepto_codigo=concepto)
+        self.assertEqual(mapeos.count(), 2)
+        self.assertEqual(mapeos.get(tipo_centro_costo="OPE").cuenta_contable_codigo, cuentas[1])
+
+    def test_pantalla_nueva_precarga_los_mapeos_ya_configurados_de_la_plantilla(self):
+        concepto = self._primer_concepto()
+        MapeoCuenta.objects.create(
+            plantilla=self.plantilla, concepto_codigo=concepto, concepto_descripcion="x",
+            tipo_centro_costo="OPE", cuenta_contable_codigo="5101", cuenta_contable_descripcion="Gastos Operarios",
+        )
+        respuesta = self.client.get(reverse("cuentas:mapeo_nuevo", args=[self.sc.pk, self.plantilla.pk]))
+        self.assertContains(respuesta, '"5101"')
+        self.assertContains(respuesta, '"OPE"')
 
     def test_editar_mapeo_cambia_la_cuenta(self):
         from cuentas.catalogo import listar_cuentas
@@ -361,7 +419,7 @@ class MapeoCuentaViewTests(TestCase):
             reverse("cuentas:mapeo_nuevo", args=[self.sc.pk, self.plantilla.pk]),
             {
                 "concepto_codigo": concepto["codigo"], "concepto_descripcion": concepto["descripcion"],
-                "tipo_centro_costo": "OPE", "cuenta_contable_codigo": self._primera_cuenta(), "activo": "on",
+                "cuenta_OPE": self._primera_cuenta(),
             },
         )
         self.assertEqual(respuesta.status_code, 302)

@@ -2,7 +2,7 @@ from django import forms
 
 from configuracion.models import SistemaNomina
 from cuentas.catalogo import listar_conceptos, listar_cuentas
-from cuentas.models import MapeoCuenta, PlantillaContable
+from cuentas.models import BUCKETS, MapeoCuenta, PlantillaContable
 from nomina.lectura import PATRON_TABLA_VALIDA
 
 
@@ -44,6 +44,57 @@ class MapeoCuentaForm(forms.ModelForm):
             ],
             widget=forms.HiddenInput(),
         )
+
+
+class MapeoCuentaMultiBucketForm(forms.Form):
+    """
+    Formulario de la pantalla "Nuevo mapeo": un concepto + una cuenta
+    OPCIONAL por cada centro de costo (OPE/ADM/VTA/CONSOLIDADO). El usuario
+    llena solo los centros que le apliquen a ese concepto — los que deja en
+    blanco no generan ningún `MapeoCuenta` (ver `buckets_con_cuenta()`,
+    usado por la vista para decidir cuáles guardar).
+    """
+
+    concepto_codigo = forms.CharField(widget=forms.HiddenInput())
+    concepto_descripcion = forms.CharField(widget=forms.HiddenInput(), required=False)
+
+    def __init__(self, *args, plantilla=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.plantilla = plantilla
+        sistema_nomina = plantilla.sistema_nomina
+        conceptos = listar_conceptos(sistema_nomina.ruta_carpeta_trabajo, sistema_nomina.dsn_odbc)
+        self.conceptos_lista = conceptos
+        self.fields["concepto_codigo"] = forms.ChoiceField(
+            choices=[(c["codigo"], f"{c['codigo']} - {c['descripcion']}") for c in conceptos],
+            widget=forms.HiddenInput(),
+        )
+
+        sistema_contable = plantilla.sistema_contable
+        cuentas = listar_cuentas(sistema_contable.ruta_carpeta_trabajo, sistema_contable.dsn_odbc)
+        self.cuentas_lista = cuentas
+        choices_cuentas = [
+            (c["codigo"], f"{c['codigo']} - {c['descripcion']}") for c in cuentas if c["seleccionable"]
+        ]
+        for bucket_codigo, _ in BUCKETS:
+            self.fields[f"cuenta_{bucket_codigo}"] = forms.ChoiceField(
+                choices=choices_cuentas, widget=forms.HiddenInput(), required=False,
+            )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if not any(cleaned_data.get(f"cuenta_{bucket_codigo}") for bucket_codigo, _ in BUCKETS):
+            raise forms.ValidationError(
+                "Seleccione una cuenta para al menos un centro de costo."
+            )
+        return cleaned_data
+
+    def buckets_con_cuenta(self):
+        """[(bucket_codigo, cuenta_codigo), ...] solo para los centros que el usuario llenó."""
+        return [
+            (bucket_codigo, self.cleaned_data[f"cuenta_{bucket_codigo}"])
+            for bucket_codigo, _ in BUCKETS
+            if self.cleaned_data.get(f"cuenta_{bucket_codigo}")
+        ]
 
 
 class PlantillaContableForm(forms.ModelForm):

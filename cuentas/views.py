@@ -1,9 +1,9 @@
 from django.shortcuts import get_object_or_404
 from django.urls import reverse, reverse_lazy
-from django.views.generic import CreateView, DeleteView, ListView, UpdateView
+from django.views.generic import CreateView, DeleteView, FormView, ListView, UpdateView
 
 from configuracion.models import SistemaContable
-from cuentas.forms import MapeoCuentaForm, PlantillaContableForm
+from cuentas.forms import MapeoCuentaForm, MapeoCuentaMultiBucketForm, PlantillaContableForm
 from cuentas.models import MapeoCuenta, PlantillaContable
 
 
@@ -79,10 +79,48 @@ class MapeoCuentaListView(ListView):
         return contexto
 
 
-class MapeoCuentaCreateView(_PlantillaEnUrlMixin, CreateView):
-    form_class = MapeoCuentaForm
-    template_name = "cuentas/plantilla_mapeo_form.html"
+class MapeoCuentaCreateView(_PlantillaEnUrlMixin, FormView):
+    """
+    A diferencia de `MapeoCuentaUpdateView` (un `MapeoCuenta` = un bucket a
+    la vez), esta pantalla permite fijar, para UN concepto, la cuenta de
+    varios centros de costo de una sola vez -- el usuario decide cuáles
+    llenar (ver `MapeoCuentaMultiBucketForm`). Por eso usa `FormView`, no
+    `CreateView`: no hay una única instancia de `MapeoCuenta` que crear,
+    sino entre 1 y 4 (una por bucket con cuenta elegida).
+    """
+    form_class = MapeoCuentaMultiBucketForm
+    template_name = "cuentas/plantilla_mapeo_form_nuevo.html"
     extra_context = {"titulo": "Nuevo mapeo de cuenta"}
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        existentes = {}
+        for mapeo in self.get_plantilla().mapeos.all():
+            existentes.setdefault(mapeo.concepto_codigo, {})[mapeo.tipo_centro_costo] = {
+                "codigo": mapeo.cuenta_contable_codigo, "descripcion": mapeo.cuenta_contable_descripcion,
+            }
+        # Mapeos ya configurados en esta plantilla, por concepto y centro de
+        # costo -- el JS los usa para precargar las cuentas ya elegidas en
+        # cuanto el usuario busca un concepto que ya tiene algo guardado
+        # (ver plantilla_mapeo_form_nuevo.html).
+        contexto["mapeos_existentes_json"] = existentes
+        return contexto
+
+    def form_valid(self, form):
+        plantilla = self.get_plantilla()
+        descripciones = {c["codigo"]: c["descripcion"] for c in form.cuentas_lista}
+        for bucket_codigo, cuenta_codigo in form.buckets_con_cuenta():
+            MapeoCuenta.objects.update_or_create(
+                plantilla=plantilla, concepto_codigo=form.cleaned_data["concepto_codigo"],
+                tipo_centro_costo=bucket_codigo,
+                defaults={
+                    "concepto_descripcion": form.cleaned_data.get("concepto_descripcion", ""),
+                    "cuenta_contable_codigo": cuenta_codigo,
+                    "cuenta_contable_descripcion": descripciones.get(cuenta_codigo, ""),
+                    "activo": True,
+                },
+            )
+        return super().form_valid(form)
 
     def get_success_url(self):
         return reverse("cuentas:mapeo_lista", args=[self.kwargs["sistema_contable_id"], self.kwargs["plantilla_id"]])

@@ -38,6 +38,11 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       entrada.value = textoVisible(concepto);
       ocultarResultados();
+      // Permite que otro script en la página reaccione a la elección (ej:
+      // precargar las cuentas ya configuradas para ese concepto — ver
+      // plantilla_mapeo_form_nuevo.html). No rompe páginas que no escuchan
+      // este evento.
+      contenedor.dispatchEvent(new CustomEvent("concepto-seleccionado", { detail: concepto }));
     }
 
     function buscar() {

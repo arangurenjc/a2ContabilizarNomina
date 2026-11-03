@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<p class="mb-1"><a href="{% url 'cuentas:mapeo_lista' sistema_contable_id plantilla_id %}">&larr; {{ plantilla }}</a></p>
+<h1 class="h3 mb-3">{{ titulo }}</h1>
+<div class="panel" style="max-width: 640px;">
+  <form method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+    {% endif %}
+    <div class="mb-3 position-relative" data-buscador-conceptos="catalogo-conceptos" data-campo-oculto="id_concepto_codigo" data-campo-oculto-descripcion="id_concepto_descripcion" id="contenedor-concepto">
+      <label for="buscador_concepto" class="form-label">Concepto de nómina (buscar por código o nombre)</label>
+      <input type="text" id="buscador_concepto" class="form-control" placeholder="ej: sueldo" autocomplete="off">
+      <div class="list-group buscador-resultados d-none position-absolute w-100" style="max-height: 280px; overflow-y: auto; z-index: 5;"></div>
+    </div>
+    {{ form.concepto_codigo }}
+    {{ form.concepto_descripcion }}
+
+    {% comment %}
+    Un concepto no tiene por qué repartirse entre los 4 centros de costo --
+    el usuario elige a cuáles les asigna cuenta acá; los que deja en blanco
+    simplemente no se guardan (ver MapeoCuentaMultiBucketForm.clean()). Si
+    el concepto elegido ya tiene algo configurado en esta plantilla, el JS
+    de abajo precarga esas cuentas.
+    {% endcomment %}
+    <p class="text-body-secondary mb-3" style="font-size: 0.875rem;">
+      Asigne cuenta solo a los centros de costo que le apliquen a este concepto — los que deje en blanco no se guardan.
+    </p>
+
+    <div class="mb-3 position-relative" data-buscador-cuentas="catalogo-cuentas" data-campo-oculto="id_cuenta_OPE">
+      <label for="buscador_cuenta_OPE" class="form-label">Operaciones</label>
+      <input type="text" id="buscador_cuenta_OPE" class="form-control" placeholder="ej: gasto operario" autocomplete="off">
+      <div class="list-group buscador-resultados d-none position-absolute w-100" style="max-height: 280px; overflow-y: auto; z-index: 5;"></div>
+    </div>
+    {{ form.cuenta_OPE }}
+
+    <div class="mb-3 position-relative" data-buscador-cuentas="catalogo-cuentas" data-campo-oculto="id_cuenta_ADM">
+      <label for="buscador_cuenta_ADM" class="form-label">Administración</label>
+      <input type="text" id="buscador_cuenta_ADM" class="form-control" placeholder="ej: gasto administrativo" autocomplete="off">
+      <div class="list-group buscador-resultados d-none position-absolute w-100" style="max-height: 280px; overflow-y: auto; z-index: 5;"></div>
+    </div>
+    {{ form.cuenta_ADM }}
+
+    <div class="mb-3 position-relative" data-buscador-cuentas="catalogo-cuentas" data-campo-oculto="id_cuenta_VTA">
+      <label for="buscador_cuenta_VTA" class="form-label">Ventas</label>
+      <input type="text" id="buscador_cuenta_VTA" class="form-control" placeholder="ej: gasto de ventas" autocomplete="off">
+      <div class="list-group buscador-resultados d-none position-absolute w-100" style="max-height: 280px; overflow-y: auto; z-index: 5;"></div>
+    </div>
+    {{ form.cuenta_VTA }}
+
+    <div class="mb-3 position-relative" data-buscador-cuentas="catalogo-cuentas" data-campo-oculto="id_cuenta_CONSOLIDADO">
+      <label for="buscador_cuenta_CONSOLIDADO" class="form-label">Consolidado</label>
+      <input type="text" id="buscador_cuenta_CONSOLIDADO" class="form-control" placeholder="ej: deducción SSO" autocomplete="off">
+      <div class="list-group buscador-resultados d-none position-absolute w-100" style="max-height: 280px; overflow-y: auto; z-index: 5;"></div>
+    </div>
+    {{ form.cuenta_CONSOLIDADO }}
+
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-primary">Guardar</button>
+      <a href="{{ cancelar_url }}" class="btn btn-outline-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+{{ form.conceptos_lista|json_script:"catalogo-conceptos" }}
+{{ form.cuentas_lista|json_script:"catalogo-cuentas" }}
+{{ mapeos_existentes_json|json_script:"mapeos-existentes" }}
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/buscador-conceptos.js' %}"></script>
+<script src="{% static 'js/buscador-cuentas.js' %}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var contenedorConcepto = document.getElementById("contenedor-concepto");
+  var catalogoMapeosEl = document.getElementById("mapeos-existentes");
+  if (!contenedorConcepto || !catalogoMapeosEl) {
+    return;
+  }
+  var mapeosExistentes = JSON.parse(catalogoMapeosEl.textContent);
+
+  function establecerCuenta(bucketCodigo, cuenta) {
+    var campoOculto = document.getElementById("id_cuenta_" + bucketCodigo);
+    var entrada = document.getElementById("buscador_cuenta_" + bucketCodigo);
+    if (!campoOculto || !entrada) {
+      return;
+    }
+    if (cuenta) {
+      campoOculto.value = cuenta.codigo;
+      entrada.value = cuenta.codigo + " — " + cuenta.descripcion;
+    } else {
+      campoOculto.value = "";
+      entrada.value = "";
+    }
+  }
+
+  // Al elegir un concepto que ya tiene algo configurado en esta plantilla,
+  // precarga esas cuentas (y limpia las que no aplican) para que el usuario
+  // vea el estado real y pueda completar los centros que faltan, sin
+  // pisar sin querer los que ya tenía.
+  contenedorConcepto.addEventListener("concepto-seleccionado", function (evento) {
+    var existentes = mapeosExistentes[evento.detail.codigo] || {};
+    ["OPE", "ADM", "VTA", "CONSOLIDADO"].forEach(function (bucketCodigo) {
+      establecerCuenta(bucketCodigo, existentes[bucketCodigo] || null);
+    });
+  });
+});
+</script>
+{% endblock %}
