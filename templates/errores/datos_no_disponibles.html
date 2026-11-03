@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="h3 mb-3">No se pudieron leer los datos</h1>
+<div class="panel" style="max-width: 720px;">
+  <p>La aplicación no pudo acceder a la carpeta de datos de a2 (nómina o contabilidad) configurada para esta operación.</p>
+  <p class="mb-2">Revise lo siguiente:</p>
+  <ul>
+    <li>Que la carpeta exista y el servidor de red esté encendido.</li>
+    <li>Que la ruta configurada en <em>Sistemas de nómina</em> / <em>Sistemas contables</em> use la ruta de red completa (<code>\\servidor\recurso\...</code>) y no una letra de unidad como <code>N:</code> o <code>Y:</code>: el servidor puede no ver las unidades que sí ve el Explorador de Windows.</li>
+  </ul>
+  <details>
+    <summary class="text-body-secondary">Detalle técnico</summary>
+    <pre class="mt-2 mb-0" style="white-space: pre-wrap;">{{ detalle }}</pre>
+  </details>
+</div>
+{% endblock %}

@@ -11,6 +11,10 @@ def generar_excel(filas: list[dict]) -> bytes:
     hoja.append(ENCABEZADOS)
     for fila in filas:
         hoja.append([fila["concepto"], fila["centro_costo"], fila["cuenta"], fila["debito"], fila["credito"]])
+        # Excel muestra este formato según la configuración regional del PC
+        # (miles/decimales con . y , en español).
+        for celda in hoja[hoja.max_row][3:5]:
+            celda.number_format = "#,##0.00"
 
     buffer = io.BytesIO()
     libro.save(buffer)

@@ -419,6 +419,12 @@ h1, h2, h3 {
   white-space: nowrap;
 }
 
+/* Subtotal por concepto (suma de sus centros de costo). */
+.table-ledger .fila-subtotal td {
+  font-weight: 600;
+  background-color: var(--color-bg);
+}
+
 /* Fila de total: doble línea superior, la convención de cierre de un
    libro mayor — no una tarjeta genérica con sombra. */
 .table-ledger .fila-total td {
@@ -862,16 +868,45 @@ h1, h2, h3 {
     display: block;
   }
 
+  @page {
+    margin: 10mm;
+  }
+
+  /* Tamaño de letra de impresión configurable: el selector "Letra" junto al
+     botón Imprimir fija --print-font-size (6-10 pt); sin elegir, 7 pt. */
   body {
     background-color: #ffffff;
+    font-size: var(--print-font-size, 9pt);
   }
 
   .panel {
     border: none;
+    box-shadow: none;
+    border-radius: 0;
     padding: 0;
   }
 
   .table-ledger th {
     color: var(--color-ink);
+  }
+
+  /* Letra de 9 pt al imprimir (pedido del usuario): el reporte cabe en
+     menos páginas sin perder legibilidad. */
+  .table-ledger th,
+  .table-ledger td {
+    font-size: var(--print-font-size, 9pt);
+    padding: 0.15rem 0.4rem;
+  }
+
+  .membrete-impreso h1 {
+    font-size: calc(var(--print-font-size, 9pt) + 3pt);
+  }
+
+  .membrete-impreso p {
+    font-size: var(--print-font-size, 9pt);
+  }
+
+  .membrete-impreso img {
+    height: 34px;
   }
 }

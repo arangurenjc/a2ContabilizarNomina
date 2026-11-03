@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load formato %}
 {% block content %}
 <p class="mb-1 no-imprimir"><a href="{% url 'procesos:historial' %}">&larr; Historial</a></p>
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -31,8 +32,8 @@
         <td>{{ detalle.concepto_descripcion }}</td>
         <td>{{ detalle.tipo_centro_costo }}</td>
         <td class="mono">{{ detalle.cuenta_contable_codigo }}</td>
-        <td class="num">{{ detalle.monto_debito }}</td>
-        <td class="num">{{ detalle.monto_credito }}</td>
+        <td class="num">{{ detalle.monto_debito|monto }}</td>
+        <td class="num">{{ detalle.monto_credito|monto }}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -40,6 +41,8 @@
 </div>
 {% endblock %}
 {% block extra_js %}
+{% load static %}
+<script src="{% static 'js/impresion.js' %}"></script>
 <script>
   document.addEventListener("DOMContentLoaded", function () {
     var botonImprimir = document.getElementById("btn-imprimir-historial");

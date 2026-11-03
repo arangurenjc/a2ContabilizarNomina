@@ -31,7 +31,10 @@ def calcular_resumen_corrida(plantilla):
         conn.close()
 
     errores_distribucion = validar_porcentajes_distribucion(prenomina, distribucion)
-    lineas_calculo = calcular_resumen(conceptos, prenomina, distribucion)
+    conceptos_provision = set(
+        plantilla.mapeos.filter(activo=True).values_list("concepto_codigo", flat=True)
+    )
+    lineas_calculo = calcular_resumen(conceptos, prenomina, distribucion, conceptos_provision)
     resumen = construir_resumen(lineas_calculo, plantilla)
 
     if not resumen.pendientes:

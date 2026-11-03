@@ -25,6 +25,26 @@ class ResumenAsiento:
     def cuadra(self) -> bool:
         return not self.pendientes
 
+    @property
+    def grupos(self) -> list[dict]:
+        """
+        Líneas agrupadas por concepto (en orden de aparición) con el total de
+        débito y crédito de cada uno, para mostrar el monto total del concepto
+        sumando todos sus centros de costo. La línea de diferencia
+        (concepto_codigo None) queda como su propio grupo.
+        """
+        grupos: dict = {}
+        for linea in self.lineas:
+            grupo = grupos.setdefault(
+                linea.concepto_codigo,
+                {"codigo": linea.concepto_codigo, "descripcion": linea.concepto_descripcion,
+                 "lineas": [], "total_debito": 0.0, "total_credito": 0.0},
+            )
+            grupo["lineas"].append(linea)
+            grupo["total_debito"] += linea.monto_debito
+            grupo["total_credito"] += linea.monto_credito
+        return list(grupos.values())
+
 
 def construir_resumen(lineas_calculo: list[LineaResumen], plantilla) -> ResumenAsiento:
     resumen = ResumenAsiento()

@@ -30,7 +30,7 @@ def listar_conceptos(ruta_carpeta: str, dsn: str = "a2DATA") -> list[dict]:
     try:
         cur = conn.cursor()
         cur.execute(
-            "SELECT FCO_CODIGO, FCO_DESCRIPCION FROM a2Concepto WHERE FCO_TIPO IN (0, 1) ORDER BY FCO_CODIGO"
+            "SELECT FCO_CODIGO, FCO_DESCRIPCION FROM a2Concepto WHERE FCO_TIPO IN (0, 1, 5) ORDER BY FCO_CODIGO"
         )
         return [{"codigo": fila.FCO_CODIGO, "descripcion": fila.FCO_DESCRIPCION} for fila in cur.fetchall()]
     finally:

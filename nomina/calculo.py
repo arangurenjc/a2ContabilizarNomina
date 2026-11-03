@@ -28,7 +28,20 @@ def _porcentajes_por_trabajador(distribucion: list[dict]) -> dict[str, dict[str,
     return resultado
 
 
-def calcular_resumen(conceptos: list[dict], prenomina: list[dict], distribucion: list[dict]) -> list[LineaResumen]:
+TIPO_PROVISION = 5
+ORDEN_BUCKET = {BUCKET_ADM: 0, BUCKET_OPE: 1, BUCKET_VTA: 2, BUCKET_CONSOLIDADO: 3}
+
+
+def calcular_resumen(
+    conceptos: list[dict], prenomina: list[dict], distribucion: list[dict],
+    conceptos_provision: set[str] | frozenset[str] = frozenset(),
+) -> list[LineaResumen]:
+    """
+    `conceptos_provision`: códigos de concepto tipo 5 (apartados/provisiones)
+    que el usuario incorporó a la plantilla. Un tipo 5 fuera de ese conjunto
+    se ignora: no todos los de ese tipo son montos a provisionar (hay días,
+    bases, acumulados).
+    """
     conceptos_por_codigo = {c["FCO_CODIGO"]: c for c in conceptos}
     porcentajes = _porcentajes_por_trabajador(distribucion)
     acumulado: dict[tuple[str, str], list] = {}
@@ -46,7 +59,12 @@ def calcular_resumen(conceptos: list[dict], prenomina: list[dict], distribucion:
             continue
 
         monto = float(fila["FPN_MONTO"])
-        es_asignacion = concepto["FCO_TIPO"] == 0
+        es_provision = concepto["FCO_TIPO"] == TIPO_PROVISION
+        if es_provision and fila["FPN_CONCEPTO"] not in conceptos_provision:
+            continue
+        # La provisión se reparte por centro de costo como una asignación
+        # (débito del gasto); su crédito consolidado se arma al final.
+        es_asignacion = concepto["FCO_TIPO"] == 0 or es_provision
         es_bonificable = concepto["FCO_BONIFICABLE"] == 1
 
         if es_asignacion or es_bonificable:
@@ -65,7 +83,7 @@ def calcular_resumen(conceptos: list[dict], prenomina: list[dict], distribucion:
                 continue
             acumular(fila["FPN_CONCEPTO"], concepto["FCO_DESCRIPCION"], BUCKET_CONSOLIDADO, 0.0, monto)
 
-    return [
+    lineas = [
         LineaResumen(
             concepto_codigo=clave[0],
             concepto_descripcion=valores[0],
@@ -73,8 +91,18 @@ def calcular_resumen(conceptos: list[dict], prenomina: list[dict], distribucion:
             monto_debito=round(valores[1], 2),
             monto_credito=round(valores[2], 2),
         )
-        for clave, valores in sorted(acumulado.items())
+        for clave, valores in acumulado.items()
     ]
+
+    # Crédito consolidado de cada provisión: la suma de sus débitos YA
+    # redondeados, para que el concepto cierre exacto en cero.
+    for codigo in sorted({l.concepto_codigo for l in lineas if conceptos_por_codigo[l.concepto_codigo]["FCO_TIPO"] == TIPO_PROVISION}):
+        debitos = [l for l in lineas if l.concepto_codigo == codigo]
+        total = round(sum(l.monto_debito for l in debitos), 2)
+        if total:
+            lineas.append(LineaResumen(codigo, debitos[0].concepto_descripcion, BUCKET_CONSOLIDADO, 0.0, total))
+
+    return sorted(lineas, key=lambda l: (l.concepto_codigo, ORDEN_BUCKET[l.tipo_centro_costo]))
 
 
 def validar_porcentajes_distribucion(

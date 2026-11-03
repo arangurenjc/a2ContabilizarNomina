@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load l10n static %}
+{% load l10n static formato %}
 {% block content %}
 <h1 class="h3 mb-3 no-imprimir">Ver preliminar</h1>
 
@@ -72,6 +72,31 @@
         <span class="icono-btn">{% include "icons/excel.html" %}</span>
         Exportar a Excel
       </a>
+      <label for="fuente-impresion" class="small text-body-secondary align-self-center mb-0">Fuente</label>
+      <select id="fuente-impresion" class="form-select form-select-sm w-auto" title="Fuente al imprimir">
+        <option value="Arial">Arial</option>
+        <option value="Calibri">Calibri</option>
+        <option value="Verdana">Verdana</option>
+        <option value="Tahoma">Tahoma</option>
+        <option value="Segoe UI">Segoe UI</option>
+        <option value="Times New Roman">Times New Roman</option>
+        <option value="Courier New">Courier New</option>
+      </select>
+      <select id="tamano-letra-impresion" class="form-select form-select-sm w-auto" title="Tamaño de letra al imprimir">
+        <option value="6">6</option>
+        <option value="7">7</option>
+        <option value="8">8</option>
+        <option value="9">9</option>
+        <option value="10">10</option>
+        <option value="11">11</option>
+        <option value="12">12</option>
+      </select>
+      <select id="espaciado-impresion" class="form-select form-select-sm w-auto" title="Espacio entre líneas al imprimir">
+        <option value="minimo">Espacio: mínimo</option>
+        <option value="compacto">Espacio: compacto</option>
+        <option value="normal">Espacio: normal</option>
+        <option value="amplio">Espacio: amplio</option>
+      </select>
       <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2" id="btn-imprimir-preliminar">
         <span class="icono-btn">{% include "icons/imprimir.html" %}</span>
         Imprimir
@@ -92,19 +117,28 @@
         <tr><th>Concepto</th><th>Centro de costo</th><th>Cuenta</th><th class="num">Débito</th><th class="num">Crédito</th></tr>
       </thead>
       <tbody>
-        {% for linea in resumen.lineas %}
+        {% for grupo in resumen.grupos %}
+        {% for linea in grupo.lineas %}
         <tr>
-          <td>{{ linea.concepto_descripcion }}</td>
+          <td>{% if linea.concepto_codigo %}{{ linea.concepto_codigo }} - {% endif %}{{ linea.concepto_descripcion }}</td>
           <td>{{ linea.tipo_centro_costo }}</td>
           <td class="mono">{{ linea.cuenta_contable_codigo }}</td>
-          <td class="num">{{ linea.monto_debito }}</td>
-          <td class="num">{{ linea.monto_credito }}</td>
+          <td class="num">{{ linea.monto_debito|monto }}</td>
+          <td class="num">{{ linea.monto_credito|monto }}</td>
         </tr>
+        {% endfor %}
+        {% if grupo.codigo and grupo.lineas|length > 1 %}
+        <tr class="fila-subtotal">
+          <td colspan="3">Total {{ grupo.codigo }} - {{ grupo.descripcion }}</td>
+          <td class="num">{{ grupo.total_debito|monto }}</td>
+          <td class="num">{{ grupo.total_credito|monto }}</td>
+        </tr>
+        {% endif %}
         {% endfor %}
         <tr class="fila-total">
           <td colspan="3">Total</td>
-          <td class="num">{{ resumen.total_debito }}</td>
-          <td class="num">{{ resumen.total_credito }}</td>
+          <td class="num">{{ resumen.total_debito|monto }}</td>
+          <td class="num">{{ resumen.total_credito|monto }}</td>
         </tr>
       </tbody>
     </table>
@@ -166,4 +200,5 @@
   });
 </script>
 <script src="{% static 'js/plantilla-selector.js' %}"></script>
+<script src="{% static 'js/impresion.js' %}"></script>
 {% endblock %}

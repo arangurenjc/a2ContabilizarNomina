@@ -111,3 +111,46 @@ class ValidarPorcentajesTests(unittest.TestCase):
             {"FNM_CONSTANTE": "XP01P", "FNM_INTEGRANTE": "V001", "FNM_VALORDEFECTO": 90},
         ]
         self.assertEqual(validar_porcentajes_distribucion(prenomina, distribucion_con_constante_extra), [])
+
+
+class ConceptosProvisionTipo5Tests(unittest.TestCase):
+    CONCEPTOS_5 = CONCEPTOS + [
+        {"FCO_CODIGO": "90005", "FCO_TIPO": 5, "FCO_DESCRIPCION": "A.P SEGURO SOCIAL", "FCO_BONIFICABLE": 1},
+        {"FCO_CODIGO": "F1000", "FCO_TIPO": 5, "FCO_DESCRIPCION": "TOTAL DIAS", "FCO_BONIFICABLE": 0},
+    ]
+    PRENOMINA = [
+        {"FPN_TIPO": 5, "FPN_CONCEPTO": "90005", "FPN_INTEGRANTE": "V001", "FPN_MONTO": 10},
+        {"FPN_TIPO": 5, "FPN_CONCEPTO": "F1000", "FPN_INTEGRANTE": "V001", "FPN_MONTO": 22},
+    ]
+
+    def test_tipo_5_debita_por_centro_de_costo_y_acredita_consolidado_por_el_total(self):
+        lineas = calcular_resumen(self.CONCEPTOS_5, self.PRENOMINA, DISTRIBUCION, conceptos_provision={"90005"})
+        del_concepto = [l for l in lineas if l.concepto_codigo == "90005"]
+        debitos = {l.tipo_centro_costo: l.monto_debito for l in del_concepto if l.monto_debito}
+        self.assertAlmostEqual(debitos[BUCKET_OPE], 7.0)
+        self.assertAlmostEqual(debitos[BUCKET_ADM], 3.0)
+        credito = [l for l in del_concepto if l.tipo_centro_costo == BUCKET_CONSOLIDADO]
+        self.assertEqual(len(credito), 1)
+        self.assertAlmostEqual(credito[0].monto_credito, 10.0)
+        self.assertAlmostEqual(sum(l.monto_debito for l in del_concepto), sum(l.monto_credito for l in del_concepto))
+
+    def test_tipo_5_no_incorporado_se_ignora(self):
+        lineas = calcular_resumen(self.CONCEPTOS_5, self.PRENOMINA, DISTRIBUCION, conceptos_provision={"90005"})
+        self.assertNotIn("F1000", {l.concepto_codigo for l in lineas})
+        sin_ninguno = calcular_resumen(self.CONCEPTOS_5, self.PRENOMINA, DISTRIBUCION)
+        self.assertEqual(sin_ninguno, [])
+
+    def test_credito_de_provision_cuadra_con_los_debitos_redondeados(self):
+        # 3 trabajadores de 0,01 repartidos 70/30: cada debito se redondea a
+        # 0,01/0,00 y el credito debe igualar esa suma, no el monto crudo.
+        distribucion = [
+            fila for t in ("A", "B", "C") for fila in (
+                {"FNM_CONSTANTE": "XPOPE", "FNM_INTEGRANTE": t, "FNM_VALORDEFECTO": 70},
+                {"FNM_CONSTANTE": "XPADM", "FNM_INTEGRANTE": t, "FNM_VALORDEFECTO": 30},
+            )
+        ]
+        prenomina = [
+            {"FPN_TIPO": 5, "FPN_CONCEPTO": "90005", "FPN_INTEGRANTE": t, "FPN_MONTO": 0.01} for t in ("A", "B", "C")
+        ]
+        lineas = calcular_resumen(self.CONCEPTOS_5, prenomina, distribucion, conceptos_provision={"90005"})
+        self.assertAlmostEqual(sum(l.monto_debito for l in lineas), sum(l.monto_credito for l in lineas))

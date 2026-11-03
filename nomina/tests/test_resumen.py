@@ -63,6 +63,25 @@ class ConstruirResumenTests(TestCase):
         # cambia) — solo el aviso de "pendientes" se deduplica por concepto.
         self.assertEqual(len(resumen.lineas), 2)
 
+    def test_grupos_suma_el_total_de_cada_concepto_entre_sus_centros_de_costo(self):
+        for bucket, cuenta in ((BUCKET_ADM, "6101"), (BUCKET_OPE, "5301")):
+            self.plantilla.mapeos.create(
+                concepto_codigo="10000", concepto_descripcion="SUELDO SEMANAL",
+                tipo_centro_costo=bucket, cuenta_contable_codigo=cuenta,
+            )
+        self.plantilla.cuenta_diferencia_codigo = "2101"
+        self.plantilla.save()
+        lineas = [
+            LineaResumen("10000", "SUELDO SEMANAL", BUCKET_ADM, 761.33, 0.0),
+            LineaResumen("10000", "SUELDO SEMANAL", BUCKET_OPE, 489.05, 0.0),
+        ]
+        grupos = construir_resumen(lineas, self.plantilla).grupos
+        sueldo = [g for g in grupos if g["codigo"] == "10000"][0]
+        self.assertEqual(len(sueldo["lineas"]), 2)
+        self.assertAlmostEqual(sueldo["total_debito"], 1250.38)
+        self.assertAlmostEqual(sueldo["total_credito"], 0.0)
+        self.assertIn(None, [g["codigo"] for g in grupos])  # la línea de diferencia
+
     def test_agrega_linea_de_diferencia_cuando_no_cuadra(self):
         self.plantilla.mapeos.create(
             concepto_codigo="001", concepto_descripcion="Sueldo",

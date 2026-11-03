@@ -12,7 +12,7 @@ def leer_conceptos(conn) -> list[dict]:
     cur = conn.cursor()
     cur.execute(
         "SELECT FCO_CODIGO, FCO_TIPO, FCO_DESCRIPCION, FCO_BONIFICABLE "
-        "FROM a2Concepto WHERE FCO_TIPO IN (0, 1)"
+        "FROM a2Concepto WHERE FCO_TIPO IN (0, 1, 5)"
     )
     return _filas_a_dicts(cur)
 
@@ -23,7 +23,7 @@ def leer_prenomina(conn, tabla: str) -> list[dict]:
     cur = conn.cursor()
     cur.execute(
         f"SELECT FPN_TIPO, FPN_CONCEPTO, FPN_INTEGRANTE, FPN_MONTO "
-        f"FROM {tabla} WHERE FPN_TIPO IN (0, 1)"
+        f"FROM {tabla} WHERE FPN_TIPO IN (0, 1, 5)"
     )
     return _filas_a_dicts(cur)
 

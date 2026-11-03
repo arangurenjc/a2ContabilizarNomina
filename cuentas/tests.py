@@ -135,7 +135,7 @@ class ListarConceptosTests(TestCase):
         conn = conectar(data_dir, "a2DATA")
         try:
             cur = conn.cursor()
-            cur.execute("SELECT COUNT(*) FROM a2Concepto WHERE FCO_TIPO NOT IN (0, 1)")
+            cur.execute("SELECT COUNT(*) FROM a2Concepto WHERE FCO_TIPO NOT IN (0, 1, 5)")
             hay_otros_tipos = cur.fetchone()[0] > 0
         finally:
             conn.close()
@@ -144,7 +144,7 @@ class ListarConceptosTests(TestCase):
             conn = conectar(data_dir, "a2DATA")
             try:
                 cur = conn.cursor()
-                cur.execute("SELECT FCO_CODIGO FROM a2Concepto WHERE FCO_TIPO NOT IN (0, 1)")
+                cur.execute("SELECT FCO_CODIGO FROM a2Concepto WHERE FCO_TIPO NOT IN (0, 1, 5)")
                 excluidos = {fila[0] for fila in cur.fetchall()}
             finally:
                 conn.close()
@@ -308,6 +308,13 @@ class MapeoCuentaViewTests(TestCase):
         mapeos = MapeoCuenta.objects.filter(plantilla=self.plantilla, concepto_codigo=concepto)
         self.assertEqual(mapeos.count(), 2)
         self.assertEqual(mapeos.get(tipo_centro_costo="OPE").cuenta_contable_codigo, cuentas[1])
+
+    def test_carpeta_de_datos_inaccesible_muestra_pagina_explicativa_no_500(self):
+        self.sn.ruta_carpeta_trabajo = r"\\servidor-inexistente\recurso\DATA"
+        self.sn.save()
+        respuesta = self.client.get(reverse("cuentas:mapeo_nuevo", args=[self.sc.pk, self.plantilla.pk]))
+        self.assertEqual(respuesta.status_code, 503)
+        self.assertContains(respuesta, "No se pudieron leer los datos", status_code=503)
 
     def test_pantalla_nueva_precarga_los_mapeos_ya_configurados_de_la_plantilla(self):
         concepto = self._primer_concepto()
