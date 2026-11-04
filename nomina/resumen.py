@@ -12,6 +12,7 @@ class LineaAsiento:
     monto_debito: float
     monto_credito: float
     es_diferencia: bool = False
+    es_provision: bool = False
 
 
 @dataclass
@@ -43,7 +44,21 @@ class ResumenAsiento:
             grupo["lineas"].append(linea)
             grupo["total_debito"] += linea.monto_debito
             grupo["total_credito"] += linea.monto_credito
-        return list(grupos.values())
+            grupo["es_provision"] = linea.es_provision
+        resultado = list(grupos.values())
+        # Marca el primer grupo de apartados (si hay algo antes) para que la
+        # vista deje una línea en blanco como separador.
+        for i, grupo in enumerate(resultado):
+            grupo["inicia_provisiones"] = bool(
+                grupo.get("es_provision") and i > 0 and not resultado[i - 1].get("es_provision")
+            )
+        return resultado
+
+
+def _insertar_antes_de_provisiones(resumen, linea_diferencia):
+    """La diferencia (neto a pagar) cierra la nómina y va antes de los apartados; todo sigue en el mismo comprobante."""
+    posicion = next((i for i, l in enumerate(resumen.lineas) if l.es_provision), len(resumen.lineas))
+    resumen.lineas.insert(posicion, linea_diferencia)
 
 
 def construir_resumen(lineas_calculo: list[LineaResumen], plantilla) -> ResumenAsiento:
@@ -93,6 +108,7 @@ def construir_resumen(lineas_calculo: list[LineaResumen], plantilla) -> ResumenA
                 cuenta_contable_codigo=cuenta_codigo,
                 monto_debito=linea.monto_debito,
                 monto_credito=linea.monto_credito,
+                es_provision=linea.es_provision,
             )
         )
         resumen.total_debito += linea.monto_debito
@@ -112,22 +128,18 @@ def construir_resumen(lineas_calculo: list[LineaResumen], plantilla) -> ResumenA
         return resumen
 
     if diferencia > 0:
-        resumen.lineas.append(
-            LineaAsiento(
-                concepto_codigo=None, concepto_descripcion="Diferencia (ajuste neto a pagar)",
-                tipo_centro_costo=BUCKET_CONSOLIDADO, cuenta_contable_codigo=plantilla.cuenta_diferencia_codigo,
-                monto_debito=0.0, monto_credito=diferencia, es_diferencia=True,
-            )
-        )
+        _insertar_antes_de_provisiones(resumen, LineaAsiento(
+            concepto_codigo=None, concepto_descripcion="Diferencia (ajuste neto a pagar)",
+            tipo_centro_costo=BUCKET_CONSOLIDADO, cuenta_contable_codigo=plantilla.cuenta_diferencia_codigo,
+            monto_debito=0.0, monto_credito=diferencia, es_diferencia=True,
+        ))
         resumen.total_credito += diferencia
     else:
-        resumen.lineas.append(
-            LineaAsiento(
-                concepto_codigo=None, concepto_descripcion="Diferencia (ajuste neto a pagar)",
-                tipo_centro_costo=BUCKET_CONSOLIDADO, cuenta_contable_codigo=plantilla.cuenta_diferencia_codigo,
-                monto_debito=-diferencia, monto_credito=0.0, es_diferencia=True,
-            )
-        )
+        _insertar_antes_de_provisiones(resumen, LineaAsiento(
+            concepto_codigo=None, concepto_descripcion="Diferencia (ajuste neto a pagar)",
+            tipo_centro_costo=BUCKET_CONSOLIDADO, cuenta_contable_codigo=plantilla.cuenta_diferencia_codigo,
+            monto_debito=-diferencia, monto_credito=0.0, es_diferencia=True,
+        ))
         resumen.total_debito += -diferencia
 
     resumen.total_debito = round(resumen.total_debito, 2)

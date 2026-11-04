@@ -910,3 +910,10 @@ h1, h2, h3 {
     height: 34px;
   }
 }
+
+/* Línea en blanco entre la nómina (con su diferencia) y los apartados. */
+.table-ledger .fila-separador td {
+  border: none;
+  background: transparent;
+  line-height: 1;
+}

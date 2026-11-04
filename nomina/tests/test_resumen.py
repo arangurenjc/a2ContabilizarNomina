@@ -127,3 +127,38 @@ class ConstruirResumenTests(TestCase):
         resumen = construir_resumen(lineas, self.plantilla)
         self.assertEqual(len(resumen.pendientes), 1)
         self.assertFalse(resumen.cuadra)
+
+
+class OrdenProvisionesTests(TestCase):
+    def setUp(self):
+        sc = SistemaContable.objects.create(
+            codigo="USD", nombre="USD", ruta_carpeta_trabajo=r"C:\x", ruta_carpeta_exportacion=r"C:\x\E", dsn_odbc="a2DATA",
+        )
+        sn = SistemaNomina.objects.create(codigo="E", nombre="E", ruta_carpeta_trabajo=r"C:\y", dsn_odbc="a2DATA")
+        self.plantilla = PlantillaContable.objects.create(
+            sistema_contable=sc, sistema_nomina=sn, tabla_prenomina="a2Prenomina", codigo="P1",
+            cuenta_diferencia_codigo="2130101002",
+        )
+        for codigo, bucket in (("001", BUCKET_OPE), ("90005", BUCKET_OPE), ("90005", "CONSOLIDADO")):
+            self.plantilla.mapeos.create(
+                concepto_codigo=codigo, concepto_descripcion=codigo, tipo_centro_costo=bucket,
+                cuenta_contable_codigo="5101",
+            )
+
+    def test_diferencia_va_antes_de_las_provisiones_y_el_grupo_marca_el_inicio(self):
+        lineas = [
+            LineaResumen("001", "Sueldo", BUCKET_OPE, 700.0, 0.0),
+            LineaResumen("90005", "A.P SSO", BUCKET_OPE, 10.0, 0.0, es_provision=True),
+            LineaResumen("90005", "A.P SSO", "CONSOLIDADO", 0.0, 10.0, es_provision=True),
+        ]
+        resumen = construir_resumen(lineas, self.plantilla)
+        self.assertEqual([l.concepto_codigo for l in resumen.lineas], ["001", None, "90005", "90005"])
+        self.assertTrue(resumen.lineas[1].es_diferencia)
+        grupos = resumen.grupos
+        self.assertEqual([g["inicia_provisiones"] for g in grupos], [False, False, True])
+        self.assertAlmostEqual(resumen.total_debito, resumen.total_credito)
+
+    def test_sin_provisiones_la_diferencia_queda_al_final(self):
+        resumen = construir_resumen([LineaResumen("001", "Sueldo", BUCKET_OPE, 700.0, 0.0)], self.plantilla)
+        self.assertTrue(resumen.lineas[-1].es_diferencia)
+        self.assertFalse(any(g["inicia_provisiones"] for g in resumen.grupos))

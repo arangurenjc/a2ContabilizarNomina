@@ -154,3 +154,15 @@ class ConceptosProvisionTipo5Tests(unittest.TestCase):
         ]
         lineas = calcular_resumen(self.CONCEPTOS_5, prenomina, distribucion, conceptos_provision={"90005"})
         self.assertAlmostEqual(sum(l.monto_debito for l in lineas), sum(l.monto_credito for l in lineas))
+
+
+class OrdenYMarcaProvisionTests(unittest.TestCase):
+    def test_provisiones_van_al_final_y_marcadas(self):
+        conceptos = ConceptosProvisionTipo5Tests.CONCEPTOS_5
+        prenomina = [
+            {"FPN_TIPO": 5, "FPN_CONCEPTO": "90005", "FPN_INTEGRANTE": "V001", "FPN_MONTO": 10},
+            {"FPN_TIPO": 0, "FPN_CONCEPTO": "001", "FPN_INTEGRANTE": "V001", "FPN_MONTO": 100},
+        ]
+        lineas = calcular_resumen(conceptos, prenomina, DISTRIBUCION, conceptos_provision={"90005"})
+        self.assertEqual([l.es_provision for l in lineas], [False, False, True, True, True])
+        self.assertEqual(lineas[-1].tipo_centro_costo, BUCKET_CONSOLIDADO)

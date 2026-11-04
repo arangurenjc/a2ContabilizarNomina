@@ -16,6 +16,7 @@ class LineaResumen:
     tipo_centro_costo: str
     monto_debito: float
     monto_credito: float
+    es_provision: bool = False
 
 
 def _porcentajes_por_trabajador(distribucion: list[dict]) -> dict[str, dict[str, float]]:
@@ -90,6 +91,7 @@ def calcular_resumen(
             tipo_centro_costo=clave[1],
             monto_debito=round(valores[1], 2),
             monto_credito=round(valores[2], 2),
+            es_provision=conceptos_por_codigo[clave[0]]["FCO_TIPO"] == TIPO_PROVISION,
         )
         for clave, valores in acumulado.items()
     ]
@@ -100,9 +102,13 @@ def calcular_resumen(
         debitos = [l for l in lineas if l.concepto_codigo == codigo]
         total = round(sum(l.monto_debito for l in debitos), 2)
         if total:
-            lineas.append(LineaResumen(codigo, debitos[0].concepto_descripcion, BUCKET_CONSOLIDADO, 0.0, total))
+            lineas.append(
+                LineaResumen(codigo, debitos[0].concepto_descripcion, BUCKET_CONSOLIDADO, 0.0, total, es_provision=True)
+            )
 
-    return sorted(lineas, key=lambda l: (l.concepto_codigo, ORDEN_BUCKET[l.tipo_centro_costo]))
+    # Las provisiones van al final: el asiento muestra primero la nómina (con su
+    # diferencia/neto a pagar) y después los apartados.
+    return sorted(lineas, key=lambda l: (l.es_provision, l.concepto_codigo, ORDEN_BUCKET[l.tipo_centro_costo]))
 
 
 def validar_porcentajes_distribucion(

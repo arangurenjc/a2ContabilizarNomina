@@ -118,6 +118,7 @@
       </thead>
       <tbody>
         {% for grupo in resumen.grupos %}
+        {% if grupo.inicia_provisiones %}<tr class="fila-separador"><td colspan="5">&nbsp;</td></tr>{% endif %}
         {% for linea in grupo.lineas %}
         <tr>
           <td>{% if linea.concepto_codigo %}{{ linea.concepto_codigo }} - {% endif %}{{ linea.concepto_descripcion }}</td>
