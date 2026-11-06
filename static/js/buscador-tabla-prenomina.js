@@ -22,7 +22,7 @@ document.addEventListener("DOMContentLoaded", function () {
       .then(function (datos) {
         contenido.innerHTML = "";
         if (datos.tablas.length === 0) {
-          contenido.textContent = "No se encontraron tablas con \"prenomina\" en el nombre.";
+          contenido.textContent = "No hay prenóminas en la carpeta Activas de este sistema.";
           return;
         }
         datos.tablas.forEach(function (nombre) {

@@ -1,6 +1,6 @@
 import re
 
-PATRON_TABLA_VALIDA = re.compile(r"^[A-Za-z0-9_]+$")
+PATRON_TABLA_VALIDA = re.compile(r"^[A-Za-z0-9_\-]+(?: [A-Za-z0-9_\-]+)*$")
 
 
 def _filas_a_dicts(cursor) -> list[dict]:
@@ -23,7 +23,7 @@ def leer_prenomina(conn, tabla: str) -> list[dict]:
     cur = conn.cursor()
     cur.execute(
         f"SELECT FPN_TIPO, FPN_CONCEPTO, FPN_INTEGRANTE, FPN_MONTO "
-        f"FROM {tabla} WHERE FPN_TIPO IN (0, 1, 5)"
+        f'FROM "{tabla}" WHERE FPN_TIPO IN (0, 1, 5)'
     )
     return _filas_a_dicts(cur)
 

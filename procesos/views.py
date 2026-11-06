@@ -8,6 +8,7 @@ from cuentas.catalogo import listar_cuentas
 from dbisam.conexion import conectar
 from nomina.calculo import calcular_resumen, validar_porcentajes_distribucion
 from nomina.escritura import grabar_asiento
+from nomina.prenominas import PrenominasError, TrasladoNoPosible, carpeta_activas, planificar_traslado, revertir, trasladar
 from nomina.lectura import leer_conceptos, leer_distribucion, leer_prenomina
 from nomina.resumen import construir_resumen
 from procesos.excel import generar_excel
@@ -20,13 +21,19 @@ from procesos.models import CorridaNomina, CorridaNominaDetalle
 TOLERANCIA_TOTALES = 0.01
 
 
-def calcular_resumen_corrida(plantilla):
+def calcular_resumen_corrida(plantilla, tabla_prenomina):
     sistema_nomina = plantilla.sistema_nomina
     conn = conectar(sistema_nomina.ruta_carpeta_trabajo, sistema_nomina.dsn_odbc)
     try:
         conceptos = leer_conceptos(conn)
-        prenomina = leer_prenomina(conn, plantilla.tabla_prenomina)
         distribucion = leer_distribucion(conn)
+    finally:
+        conn.close()
+
+    # Las prenóminas por contabilizar viven en PRENOMINAS\Activas, no en DATA.
+    conn = conectar(carpeta_activas(sistema_nomina.ruta_carpeta_prenominas), sistema_nomina.dsn_odbc)
+    try:
+        prenomina = leer_prenomina(conn, tabla_prenomina)
     finally:
         conn.close()
 
@@ -76,7 +83,9 @@ def preliminar(request):
         form = PreliminarForm(request.GET or None)
 
     if form.is_bound and form.is_valid():
-        resumen, errores_distribucion = calcular_resumen_corrida(form.cleaned_data["plantilla"])
+        resumen, errores_distribucion = calcular_resumen_corrida(
+            form.cleaned_data["plantilla"], form.cleaned_data["plantilla"].tabla_prenomina,
+        )
 
     return render(request, "procesos/preliminar.html", {
         "form": form,
@@ -94,8 +103,10 @@ def grabar(request):
     periodo = form.cleaned_data["periodo"]
     numero = form.cleaned_data["numero"]
     fecha = form.cleaned_data["fecha"]
+    tabla = plantilla.tabla_prenomina
+    descripcion = form.cleaned_data["descripcion"]
 
-    resumen, errores_distribucion = calcular_resumen_corrida(plantilla)
+    resumen, errores_distribucion = calcular_resumen_corrida(plantilla, tabla)
 
     def reenviar_al_preliminar():
         return render(request, "procesos/preliminar.html", {
@@ -133,12 +144,28 @@ def grabar(request):
         conn.close()
         raise
 
+    # La prenómina pasa de Activas a Procesadas (renombrada CODIGO_PERIODO) antes
+    # de escribir el asiento: si mover falla no se graba nada, y si grabar falla
+    # se devuelve a Activas. El archivo no se puede mover con el asiento ya
+    # escrito sin arriesgar un asiento grabado cuya prenómina sigue "activa".
     try:
-        numero_grabado = grabar_asiento(
-            conn, numero, f"Nómina {plantilla.sistema_nomina.nombre} periodo {periodo}", resumen.lineas, fecha,
+        plan = planificar_traslado(
+            plantilla.sistema_nomina.ruta_carpeta_prenominas, tabla, plantilla.codigo, periodo,
         )
+        trasladar(plan)
+    except (TrasladoNoPosible, PrenominasError) as error:
+        conn.close()
+        form.add_error(None, str(error))
+        return reenviar_al_preliminar()
+
+    texto = f"Nómina {plantilla.sistema_nomina.nombre} periodo {periodo}"
+    if descripcion:
+        texto = f"{texto} - {descripcion}"
+    try:
+        numero_grabado = grabar_asiento(conn, numero, texto, resumen.lineas, fecha)
     except Exception:
         conn.rollback()
+        revertir(plan)
         raise
     finally:
         conn.close()
@@ -146,6 +173,7 @@ def grabar(request):
     with transaction.atomic():
         corrida = CorridaNomina.objects.create(
             periodo=periodo, plantilla=plantilla, asiento_dbisam_id=numero_grabado,
+            descripcion=texto[:100], tabla_procesada=plan.tabla_destino,
         )
         CorridaNominaDetalle.objects.bulk_create([
             CorridaNominaDetalle(
@@ -165,7 +193,7 @@ def exportar_preliminar_excel(request):
     if not form.is_valid():
         return redirect(reverse("procesos:preliminar"))
 
-    resumen, _ = calcular_resumen_corrida(form.cleaned_data["plantilla"])
+    resumen, _ = calcular_resumen_corrida(form.cleaned_data["plantilla"], form.cleaned_data["plantilla"].tabla_prenomina)
     contenido = generar_excel([
         {
             "concepto": l.concepto_descripcion, "centro_costo": l.tipo_centro_costo,

@@ -8,6 +8,7 @@ from django.views.generic import CreateView, ListView, UpdateView
 
 from configuracion.forms import SistemaContableForm, SistemaNominaForm
 from configuracion.models import SistemaContable, SistemaNomina
+from nomina.prenominas import PrenominasError, carpeta_activas, carpeta_procesadas, listar_tablas_activas
 
 
 class SistemaNominaListView(ListView):
@@ -153,25 +154,6 @@ def explorar_carpetas(request):
     })
 
 
-def _listar_tablas_prenomina(ruta_carpeta: str) -> list[str]:
-    try:
-        archivos = os.listdir(ruta_carpeta)
-    except OSError:
-        # FileNotFoundError y PermissionError son subclases de OSError;
-        # os.listdir() también puede lanzar un OSError genérico (p. ej.
-        # [WinError 21] "The device is not ready" en una unidad sin medio),
-        # y antes se colaba como un 500 crudo en este endpoint JSON, dejando
-        # el modal de "Buscando…" del cliente colgado para siempre.
-        return []
-    return sorted(
-        (
-            os.path.splitext(nombre)[0]
-            for nombre in archivos
-            if nombre.lower().endswith(".dat") and "prenomina" in nombre.lower()
-        ),
-    )
-
-
 def listar_tablas_prenomina(request):
     sistema_nomina = get_object_or_404(SistemaNomina, pk=request.GET.get("sistema_nomina_id"))
-    return JsonResponse({"tablas": _listar_tablas_prenomina(sistema_nomina.ruta_carpeta_trabajo)})
+    return JsonResponse({"tablas": listar_tablas_activas(sistema_nomina.ruta_carpeta_prenominas)})

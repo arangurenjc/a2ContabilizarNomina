@@ -9,6 +9,12 @@ class SistemaNomina(models.Model):
         help_text="Carpeta DATA real de este sistema de nómina (donde están A2PRENOMINA, "
                    "A2CONCEPTO, A2NOMINADETALLE). Es la que la app usa para leer los datos.",
     )
+    ruta_carpeta_prenominas = models.CharField(
+        max_length=255, blank=True,
+        help_text="Carpeta PRENOMINAS de este sistema de nómina. Debe contener las subcarpetas "
+                   "ACTIVAS (prenóminas por contabilizar) y PROCESADAS (ya consolidadas en un asiento). "
+                   "Todo lo que esté en ACTIVAS se considera una prenómina.",
+    )
     dsn_odbc = models.CharField(max_length=50, default="a2DATA")
     activo = models.BooleanField(default=True)
 

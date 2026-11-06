@@ -5,7 +5,8 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
   <div>
     <h1 class="h3 mb-1">Corrida {{ corrida.periodo }} — {{ corrida.plantilla }}</h1>
-    <p class="mono text-body-secondary mb-0">Comprobante: {{ corrida.asiento_dbisam_id }}</p>
+    <p class="mono text-body-secondary mb-0">Comprobante: {{ corrida.asiento_dbisam_id }}{% if corrida.tabla_procesada %} &middot; Prenómina procesada: {{ corrida.tabla_procesada }}{% endif %}</p>
+    {% if corrida.descripcion %}<p class="mb-0">{{ corrida.descripcion }}</p>{% endif %}
   </div>
   <div class="d-flex gap-2 no-imprimir">
     <a href="{% url 'procesos:historial_excel' corrida.pk %}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2">

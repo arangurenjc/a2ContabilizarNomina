@@ -1,3 +1,10 @@
+# Valores fijos que a2 espera en el asiento (indicados por el usuario).
+ESTATUS_ENCABEZADO = 1
+MONEDA = "1"
+FACTOR = 1.00
+USUARIO = "1"
+
+
 def grabar_asiento(conn, numero: str, descripcion: str, lineas: list, fecha, tipo: int = 2) -> str:
     """
     Graba el header del asiento en a2ContabDiario y sus líneas en a2ContabDiarioMov,
@@ -31,6 +38,8 @@ def grabar_asiento(conn, numero: str, descripcion: str, lineas: list, fecha, tip
         raise ValueError(f"numero no puede exceder 30 caracteres (recibido: {len(numero)})")
 
     cur = conn.cursor()
+    # DOC_REF es VARCHAR(20) (NUMERO admite 30): se trunca explícitamente.
+    doc_ref = numero[:20]
 
     try:
         total_debito = round(sum(l.monto_debito for l in lineas), 2)
@@ -44,18 +53,22 @@ def grabar_asiento(conn, numero: str, descripcion: str, lineas: list, fecha, tip
 
         cur.execute(
             "INSERT INTO a2ContabDiario "
-            "(NUMERO, FECHA, TIPO, ESTATUS, DESCRIPCION, MONTO_DEBE, MONTO_HABER, NO_MOVIMIENTOS) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            numero, fecha, tipo, 0, descripcion_header, total_debito, total_credito, len(lineas),
+            "(NUMERO, FECHA, TIPO, ESTATUS, DESCRIPCION, MONTO_DEBE, MONTO_HABER, NO_MOVIMIENTOS, "
+            "MANEJA_EFECTIVO, CMONEDA, FACTOR, USERCODE) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            numero, fecha, tipo, ESTATUS_ENCABEZADO, descripcion_header, total_debito, total_credito, len(lineas),
+            False, MONEDA, FACTOR, USUARIO,
         )
 
         for indice, linea in enumerate(lineas, start=1):
             cur.execute(
                 "INSERT INTO a2ContabDiarioMov "
-                "(NUMERO, LINEA, FECHA, TIPO, ESTATUS, CUENTA, CCOSTO, DESCRIPCION, MONTO_DEBE, MONTO_HABER) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "(NUMERO, LINEA, FECHA, TIPO, ESTATUS, CUENTA, CCOSTO, DESCRIPCION, MONTO_DEBE, MONTO_HABER, "
+                "ASIENTO, MONTO_BASE_DEBE, MONTO_BASE_HABER, DOC_REF, DOC_FECHA, CMONEDA, FACTOR, USERCODE, DOCUMENTO) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 numero, indice, fecha, tipo, 1, linea.cuenta_contable_codigo, linea.tipo_centro_costo,
                 linea.concepto_descripcion[:50], linea.monto_debito, linea.monto_credito,
+                0, 0.0, 0.0, doc_ref, fecha, MONEDA, FACTOR, USUARIO, 0,
             )
 
         conn.commit()

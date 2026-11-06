@@ -28,9 +28,9 @@ class ExportarPreliminarExcelViewTests(TestCase):
         sistema_nomina, _, plantilla = sembrar_sistemas()
 
         respuesta = self.client.get(reverse("procesos:preliminar_excel"), {
-            "periodo": "2026-10",
+            "periodo": "001",
             "sistema_nomina": sistema_nomina.pk,
-            "plantilla": plantilla.pk,
+            "plantilla": plantilla.pk, "sistema_contable": plantilla.sistema_contable_id,
         })
 
         self.assertEqual(respuesta.status_code, 200)
@@ -44,7 +44,7 @@ class ExportarHistorialExcelViewTests(TestCase):
     def test_exportar_historial_excel_devuelve_xlsx(self):
         _, _, plantilla = sembrar_sistemas()
         corrida = CorridaNomina.objects.create(
-            periodo="2026-10", plantilla=plantilla, asiento_dbisam_id="5",
+            periodo="001", plantilla=plantilla, asiento_dbisam_id="5",
         )
         CorridaNominaDetalle.objects.create(
             corrida=corrida, concepto_codigo="001", concepto_descripcion="Sueldo",

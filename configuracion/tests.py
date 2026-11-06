@@ -1,3 +1,4 @@
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -6,7 +7,6 @@ from django.test import TestCase
 from django.urls import reverse
 
 from configuracion.models import SistemaContable, SistemaNomina
-from configuracion.views import _listar_tablas_prenomina
 
 
 class SistemaNominaTests(TestCase):
@@ -53,10 +53,15 @@ class SistemaContableTests(TestCase):
 
 class SistemaNominaViewTests(TestCase):
     def test_crear_sistema_nomina_por_formulario(self):
+        base = Path(tempfile.mkdtemp(prefix="pren_alta_"))
+        self.addCleanup(shutil.rmtree, base, True)
+        (base / "Activas").mkdir()
+        (base / "Procesadas").mkdir()
         respuesta = self.client.post(reverse("configuracion:sistema_nomina_nuevo"), {
             "codigo": "OPERARIOS",
             "nombre": "Nómina Operarios",
             "ruta_carpeta_trabajo": r"C:\a2Nomina\Operarios\DATA",
+            "ruta_carpeta_prenominas": str(base),
             "dsn_odbc": "a2DATA",
             "activo": "on",
         })
@@ -145,50 +150,59 @@ class ExplorarCarpetasTests(TestCase):
 
 class ListarTablasPrenominaTests(TestCase):
     def setUp(self):
-        self.carpeta = tempfile.mkdtemp(prefix="prenomina_scan_")
+        self.base = Path(tempfile.mkdtemp(prefix="prenomina_scan_"))
+        (self.base / "Activas").mkdir()
+        (self.base / "Procesadas").mkdir()
 
-    def _crear_archivo(self, nombre):
-        (Path(self.carpeta) / nombre).write_bytes(b"")
+    def tearDown(self):
+        shutil.rmtree(self.base, ignore_errors=True)
 
-    def test_encuentra_archivos_dat_con_prenomina_en_el_nombre(self):
-        self._crear_archivo("a2Prenomina.dat")
-        self._crear_archivo("a2Prenomina.idx")
-        self._crear_archivo("a2PRENOMINAQuincenal.DAT")
-        self._crear_archivo("a2Concepto.dat")
-        self.assertEqual(
-            _listar_tablas_prenomina(self.carpeta),
-            ["a2PRENOMINAQuincenal", "a2Prenomina"],
+    def _sistema(self):
+        return SistemaNomina.objects.create(
+            codigo="EMP", nombre="Empleados", ruta_carpeta_trabajo=str(self.base),
+            ruta_carpeta_prenominas=str(self.base), dsn_odbc="a2DATA",
         )
-
-    def test_carpeta_inexistente_no_lanza_error(self):
-        self.assertEqual(_listar_tablas_prenomina(r"C:\no\existe\esta\carpeta"), [])
-
-    def test_oserror_generico_no_lanza_excepcion(self):
-        # os.listdir() puede lanzar un OSError genérico que no es
-        # FileNotFoundError ni PermissionError (p. ej. [WinError 21] "The
-        # device is not ready" en una unidad sin medio). Antes del fix, el
-        # except solo capturaba esas dos subclases y esto se colaba como un
-        # 500 crudo hacia el endpoint JSON (dejando el modal de "Buscando…"
-        # del cliente colgado para siempre). Se simula con mock porque
-        # provocar un OSError real de forma barata y portable en un test
-        # no es viable.
-        from unittest import mock
-
-        with mock.patch(
-            "configuracion.views.os.listdir",
-            side_effect=OSError("[WinError 21] The device is not ready"),
-        ):
-            self.assertEqual(_listar_tablas_prenomina(self.carpeta), [])
 
     def test_vista_requiere_sistema_nomina_valido(self):
         respuesta = self.client.get(reverse("configuracion:listar_tablas_prenomina"), {"sistema_nomina_id": "999"})
         self.assertEqual(respuesta.status_code, 404)
 
-    def test_vista_devuelve_las_tablas_encontradas(self):
-        self._crear_archivo("a2Prenomina.dat")
-        sn = SistemaNomina.objects.create(
-            codigo="EMP", nombre="Empleados", ruta_carpeta_trabajo=self.carpeta, dsn_odbc="a2DATA",
+    def test_vista_devuelve_solo_lo_que_hay_en_activas(self):
+        (self.base / "Activas" / "a2Prenomina_001-USD.dat").write_bytes(b"")
+        (self.base / "Activas" / "a2Prenomina_001-USD.idx").write_bytes(b"")
+        (self.base / "Procesadas" / "EMP_001.dat").write_bytes(b"")
+        respuesta = self.client.get(
+            reverse("configuracion:listar_tablas_prenomina"), {"sistema_nomina_id": self._sistema().pk},
         )
-        respuesta = self.client.get(reverse("configuracion:listar_tablas_prenomina"), {"sistema_nomina_id": sn.pk})
         self.assertEqual(respuesta.status_code, 200)
-        self.assertEqual(respuesta.json(), {"tablas": ["a2Prenomina"]})
+        self.assertEqual(respuesta.json(), {"tablas": ["a2Prenomina_001-USD"]})
+
+    def test_ruta_de_prenominas_inexistente_devuelve_lista_vacia(self):
+        sistema = self._sistema()
+        sistema.ruta_carpeta_prenominas = r"C:\no\existe"
+        sistema.save()
+        respuesta = self.client.get(reverse("configuracion:listar_tablas_prenomina"), {"sistema_nomina_id": sistema.pk})
+        self.assertEqual(respuesta.json(), {"tablas": []})
+
+
+class SistemaNominaFormPrenominasTests(TestCase):
+    def _datos(self, ruta):
+        return {
+            "codigo": "E1", "nombre": "E", "ruta_carpeta_trabajo": r"C:\x", "ruta_carpeta_prenominas": ruta,
+            "dsn_odbc": "a2DATA", "activo": "on",
+        }
+
+    def test_la_ruta_de_prenominas_es_obligatoria(self):
+        from configuracion.forms import SistemaNominaForm
+        self.assertIn("ruta_carpeta_prenominas", SistemaNominaForm(self._datos("")).errors)
+
+    def test_exige_las_subcarpetas_activas_y_procesadas(self):
+        from configuracion.forms import SistemaNominaForm
+        base = Path(tempfile.mkdtemp(prefix="pren_form_"))
+        try:
+            (base / "Activas").mkdir()
+            self.assertIn("PROCESADAS", str(SistemaNominaForm(self._datos(str(base))).errors["ruta_carpeta_prenominas"]))
+            (base / "Procesadas").mkdir()
+            self.assertNotIn("ruta_carpeta_prenominas", SistemaNominaForm(self._datos(str(base))).errors)
+        finally:
+            shutil.rmtree(base, ignore_errors=True)

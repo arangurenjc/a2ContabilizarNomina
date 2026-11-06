@@ -48,7 +48,26 @@ class GrabarAsientoTests(unittest.TestCase):
         fila_header = cur.fetchone()
         self.assertEqual(fila_header.NUMERO, "TEST001")
         self.assertEqual(fila_header.TIPO, 2)
-        self.assertEqual(fila_header.ESTATUS, 0)
+        self.assertEqual(fila_header.ESTATUS, 1)
+
+        cur.execute(
+            "SELECT MANEJA_EFECTIVO, CMONEDA, FACTOR, USERCODE FROM a2ContabDiario WHERE NUMERO = ?", numero,
+        )
+        fijos = cur.fetchone()
+        self.assertIs(fijos.MANEJA_EFECTIVO, False)
+        self.assertEqual((fijos.CMONEDA, fijos.FACTOR, fijos.USERCODE), ("1", 1.0, "1"))
+
+        cur.execute(
+            "SELECT ASIENTO, MONTO_BASE_DEBE, MONTO_BASE_HABER, DOC_REF, DOC_FECHA, CMONEDA, FACTOR, USERCODE, "
+            "DOCUMENTO FROM a2ContabDiarioMov WHERE NUMERO = ?", numero,
+        )
+        filas_fijos = cur.fetchall()
+        self.assertEqual(len(filas_fijos), 2)
+        for f in filas_fijos:
+            self.assertEqual((f.ASIENTO, f.MONTO_BASE_DEBE, f.MONTO_BASE_HABER), (0, 0.0, 0.0))
+            self.assertEqual(f.DOC_REF, "TEST001")
+            self.assertEqual(f.DOC_FECHA, datetime.date(2026, 10, 29))
+            self.assertEqual((f.CMONEDA, f.FACTOR, f.USERCODE, f.DOCUMENTO), ("1", 1.0, "1", 0))
 
         cur.execute("SELECT COUNT(*) FROM a2ContabDiarioMov")
         self.assertEqual(cur.fetchone()[0], antes_detalle + 2)

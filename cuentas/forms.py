@@ -116,7 +116,7 @@ class PlantillaContableForm(forms.ModelForm):
     def clean_tabla_prenomina(self):
         valor = self.cleaned_data["tabla_prenomina"]
         if not PATRON_TABLA_VALIDA.fullmatch(valor):
-            raise forms.ValidationError("Nombre de tabla inválido — use solo letras, números y guion bajo.")
+            raise forms.ValidationError("Nombre de tabla inválido — use solo letras, números, guion y guion bajo.")
         return valor
 
     def clean(self):

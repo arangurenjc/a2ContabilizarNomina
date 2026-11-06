@@ -1,3 +1,4 @@
+import atexit
 import shutil
 import tempfile
 from pathlib import Path
@@ -12,9 +13,22 @@ from procesos.models import CorridaNomina
 DATA_DIR = str(Path(__file__).resolve().parents[1] / "DATA")
 
 
+def armar_prenominas():
+    """PRENOMINAS\Activas (con a2Prenomina copiada de la fixture) y PRENOMINAS\Procesadas, en un temporal."""
+    base = Path(tempfile.mkdtemp(prefix="prenominas_test_"))
+    atexit.register(shutil.rmtree, base, True)
+    activas = base / "Activas"
+    (base / "Procesadas").mkdir()
+    activas.mkdir()
+    for archivo in Path(DATA_DIR).glob("a2Prenomina.*"):
+        shutil.copy(archivo, activas)
+    return str(base)
+
+
 def sembrar_sistemas(carpeta=DATA_DIR):
     sistema_nomina = SistemaNomina.objects.create(
-        codigo="EMPLEADOS", nombre="Empleados", ruta_carpeta_trabajo=carpeta, dsn_odbc="a2DATA",
+        codigo="EMPLEADOS", nombre="Empleados", ruta_carpeta_trabajo=carpeta,
+        ruta_carpeta_prenominas=armar_prenominas(), dsn_odbc="a2DATA",
     )
     sistema_contable = SistemaContable.objects.create(
         codigo="USD", nombre="USD", ruta_carpeta_trabajo=carpeta,
@@ -35,8 +49,12 @@ def pares_concepto_bucket(carpeta):
     conn = conectar(carpeta, "a2DATA")
     try:
         conceptos = leer_conceptos(conn)
-        prenomina = leer_prenomina(conn, "a2Prenomina")
         distribucion = leer_distribucion(conn)
+    finally:
+        conn.close()
+    conn = conectar(carpeta, "a2DATA")
+    try:
+        prenomina = leer_prenomina(conn, "a2Prenomina")
     finally:
         conn.close()
     lineas_calculo = calcular_resumen(conceptos, prenomina, distribucion)
@@ -66,7 +84,7 @@ class PreliminarViewTests(TestCase):
     def test_preliminar_sin_mapeos_reporta_pendientes(self):
         sistema_nomina, _, plantilla = sembrar_sistemas()
         respuesta = self.client.post(reverse("procesos:preliminar"), {
-            "periodo": "2026-10", "sistema_nomina": sistema_nomina.pk, "plantilla": plantilla.pk,
+            "periodo": "001", "sistema_nomina": sistema_nomina.pk, "plantilla": plantilla.pk, "sistema_contable": plantilla.sistema_contable_id,
         })
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "concepto nuevo, no configurado en esta plantilla")
@@ -77,7 +95,7 @@ class PreliminarViewTests(TestCase):
         sembrar_mapeos_reales(plantilla, DATA_DIR)
 
         respuesta = self.client.get(reverse("procesos:preliminar"), {
-            "periodo": "2026-10", "sistema_nomina": sistema_nomina.pk, "plantilla": plantilla.pk,
+            "periodo": "001", "sistema_nomina": sistema_nomina.pk, "plantilla": plantilla.pk, "sistema_contable": plantilla.sistema_contable_id,
         })
         self.assertEqual(respuesta.status_code, 200)
 
@@ -94,7 +112,7 @@ class PreliminarViewTests(TestCase):
         sembrar_mapeos_reales(plantilla, DATA_DIR)
 
         respuesta = self.client.get(reverse("procesos:preliminar"), {
-            "periodo": "2026-10", "sistema_nomina": sistema_nomina.pk, "plantilla": plantilla.pk,
+            "periodo": "001", "sistema_nomina": sistema_nomina.pk, "plantilla": plantilla.pk, "sistema_contable": plantilla.sistema_contable_id,
         })
         contenido = respuesta.content.decode("utf-8")
         self.assertIn(reverse("procesos:grabar"), contenido)
@@ -117,7 +135,7 @@ class PreliminarViewTests(TestCase):
         )
         _, _, plantilla = sembrar_sistemas()
         respuesta = self.client.get(reverse("procesos:preliminar"), {
-            "periodo": "2026-10", "sistema_nomina": otro_sistema_nomina.pk, "plantilla": plantilla.pk,
+            "periodo": "001", "sistema_nomina": otro_sistema_nomina.pk, "plantilla": plantilla.pk, "sistema_contable": plantilla.sistema_contable_id,
         })
         self.assertEqual(respuesta.status_code, 200)
         self.assertIsNone(respuesta.context["resumen"])
@@ -127,6 +145,23 @@ class PreliminarViewTests(TestCase):
         sistema_nomina, _, plantilla = sembrar_sistemas()
         respuesta = self.client.get(reverse("procesos:preliminar"))
         self.assertContains(respuesta, f'data-sistema-nomina="{sistema_nomina.pk}"')
+        self.assertContains(respuesta, f'data-sistema-contable="{plantilla.sistema_contable_id}"')
+
+    def test_sistema_contable_que_no_corresponde_a_la_plantilla_es_error_de_formulario(self):
+        sistema_nomina, _, plantilla = sembrar_sistemas()
+        otro = SistemaContable.objects.create(
+            codigo="OTRO", nombre="Otro", ruta_carpeta_trabajo=DATA_DIR,
+            ruta_carpeta_exportacion=DATA_DIR, dsn_odbc="a2DATA",
+        )
+        respuesta = self.client.get(reverse("procesos:preliminar"), {
+            "periodo": "001", "sistema_nomina": sistema_nomina.pk,
+            "plantilla": plantilla.pk, "sistema_contable": otro.pk,
+        })
+        self.assertIn(
+            "La plantilla elegida no pertenece al sistema contable seleccionado.",
+            respuesta.context["form"].non_field_errors(),
+        )
+        self.assertIsNone(respuesta.context["resumen"])
 
     def test_cuenta_inexistente_en_el_catalogo_se_reporta_como_pendiente(self):
         from cuentas.catalogo import listar_cuentas
@@ -137,7 +172,7 @@ class PreliminarViewTests(TestCase):
         sembrar_mapeos_reales(plantilla, DATA_DIR, codigo_cuenta=codigo_inexistente)
 
         respuesta = self.client.get(reverse("procesos:preliminar"), {
-            "periodo": "2026-10", "sistema_nomina": sistema_nomina.pk, "plantilla": plantilla.pk,
+            "periodo": "001", "sistema_nomina": sistema_nomina.pk, "plantilla": plantilla.pk, "sistema_contable": plantilla.sistema_contable_id,
         })
         resumen = respuesta.context["resumen"]
         self.assertFalse(resumen.cuadra)
@@ -152,9 +187,9 @@ class PreliminarViewTests(TestCase):
 class HistorialViewTests(TestCase):
     def test_historial_lista_corridas(self):
         _, _, plantilla = sembrar_sistemas()
-        corrida = CorridaNomina.objects.create(periodo="2026-10", plantilla=plantilla, asiento_dbisam_id="5")
+        corrida = CorridaNomina.objects.create(periodo="001", plantilla=plantilla, asiento_dbisam_id="5")
         respuesta = self.client.get(reverse("procesos:historial"))
-        self.assertContains(respuesta, "2026-10")
+        self.assertContains(respuesta, "001")
 
         respuesta_detalle = self.client.get(reverse("procesos:historial_detalle", args=[corrida.pk]))
         self.assertEqual(respuesta_detalle.status_code, 200)
@@ -172,8 +207,8 @@ class HistorialViewTests(TestCase):
             sistema_contable=sistema_contable, sistema_nomina=sistema_nomina_2,
             tabla_prenomina="a2Prenomina", codigo="P2",
         )
-        CorridaNomina.objects.create(periodo="2026-10", plantilla=plantilla_1, asiento_dbisam_id="A1")
-        CorridaNomina.objects.create(periodo="2026-11", plantilla=plantilla_2, asiento_dbisam_id="A2")
+        CorridaNomina.objects.create(periodo="001", plantilla=plantilla_1, asiento_dbisam_id="A1")
+        CorridaNomina.objects.create(periodo="002", plantilla=plantilla_2, asiento_dbisam_id="A2")
 
         respuesta = self.client.get(reverse("procesos:historial"))
         contenido = respuesta.content.decode("utf-8")
@@ -200,14 +235,14 @@ class GrabarViewTests(TestCase):
 
         _, _, plantilla = sembrar_sistemas(self.carpeta_temporal)
         sembrar_mapeos_reales(plantilla, self.carpeta_temporal)
-        resumen, errores = calcular_resumen_corrida(plantilla)
+        resumen, errores = calcular_resumen_corrida(plantilla, "a2Prenomina")
         self.assertEqual(errores, [])
         self.assertTrue(resumen.cuadra)
         return plantilla, resumen
 
     def _datos_post(self, plantilla, resumen, numero, **sobrescribir):
         datos = {
-            "periodo": "2026-10", "sistema_nomina": plantilla.sistema_nomina_id, "plantilla": plantilla.pk,
+            "periodo": "001", "sistema_nomina": plantilla.sistema_nomina_id, "plantilla": plantilla.pk, "sistema_contable": plantilla.sistema_contable_id,
             "numero": numero, "fecha": "2026-10-31",
             "total_debito_previsualizado": resumen.total_debito,
             "total_credito_previsualizado": resumen.total_credito,
@@ -222,7 +257,7 @@ class GrabarViewTests(TestCase):
         self.assertEqual(respuesta.status_code, 302)
         self.assertEqual(CorridaNomina.objects.count(), 1)
         corrida = CorridaNomina.objects.first()
-        self.assertEqual(corrida.periodo, "2026-10")
+        self.assertEqual(corrida.periodo, "001")
         self.assertEqual(corrida.asiento_dbisam_id, "TEST100")
 
     def test_fecha_elegida_por_el_usuario_se_graba_en_dbisam(self):
@@ -295,6 +330,56 @@ class GrabarViewTests(TestCase):
         finally:
             conn.close()
 
+    def _post(self, **sobrescribir):
+        plantilla, resumen = self._sembrar_corrida_grabable()
+        datos = self._datos_post(plantilla, resumen, "TEST900", **sobrescribir)
+        datos.setdefault("descripcion", "")
+        return plantilla, self.client.post(reverse("procesos:grabar"), datos)
+
+    def test_al_grabar_la_prenomina_pasa_a_procesadas_con_codigo_y_periodo(self):
+        plantilla, respuesta = self._post(periodo="002", descripcion="Quincena")
+        self.assertEqual(respuesta.status_code, 302)
+        base = Path(plantilla.sistema_nomina.ruta_carpeta_prenominas)
+        self.assertEqual([p.name for p in (base / "Activas").iterdir() if p.suffix != ".lck"], [])
+        procesadas = sorted(p.name for p in (base / "Procesadas").iterdir())
+        self.assertIn("P1_002.dat", procesadas)
+        corrida = CorridaNomina.objects.get()
+        self.assertEqual(corrida.tabla_procesada, "P1_002")
+        self.assertIn("Quincena", corrida.descripcion)
+
+    def test_la_descripcion_se_agrega_al_encabezado_del_asiento(self):
+        from dbisam.conexion import conectar
+
+        self._post(descripcion="Quincena 1")
+        conn = conectar(self.carpeta_temporal, "a2DATA")
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT DESCRIPCION FROM a2ContabDiario WHERE NUMERO = ?", "TEST900")
+            self.assertIn("Quincena 1", cur.fetchone()[0])
+        finally:
+            conn.close()
+
+    def test_si_ya_existe_en_procesadas_no_se_graba_nada(self):
+        from dbisam.conexion import conectar
+
+        plantilla, resumen = self._sembrar_corrida_grabable()
+        base = Path(plantilla.sistema_nomina.ruta_carpeta_prenominas)
+        (base / "Procesadas" / "P1_001.dat").write_bytes(b"x")
+        datos = self._datos_post(plantilla, resumen, "TEST901")
+        datos["descripcion"] = ""
+        respuesta = self.client.post(reverse("procesos:grabar"), datos)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn("P1_001", str(respuesta.context["form"].non_field_errors()))
+        self.assertEqual(CorridaNomina.objects.count(), 0)
+        self.assertTrue((base / "Activas" / "a2Prenomina.dat").exists())
+        conn = conectar(self.carpeta_temporal, "a2DATA")
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT COUNT(*) FROM a2ContabDiario WHERE NUMERO = ?", "TEST901")
+            self.assertEqual(cur.fetchone()[0], 0)
+        finally:
+            conn.close()
+
 
 class TablaPrenominaPorPlantillaTests(TestCase):
     """
@@ -319,33 +404,63 @@ class TablaPrenominaPorPlantillaTests(TestCase):
     def tearDown(self):
         shutil.rmtree(self.carpeta_temporal, ignore_errors=True)
 
-    def test_plantilla_lee_su_propia_tabla_prenomina_no_una_fija(self):
+    def test_el_preliminar_lee_la_prenomina_que_la_plantilla_tiene_asignada(self):
         from dbisam.conexion import conectar
 
+        sistema_nomina, _, plantilla = sembrar_sistemas(self.carpeta_temporal)
+        activas = Path(sistema_nomina.ruta_carpeta_prenominas) / "Activas"
         for extension in (".dat", ".idx", ".blb"):
-            origen = Path(self.carpeta_temporal) / f"a2Prenomina{extension}"
-            destino = Path(self.carpeta_temporal) / f"a2PrenominaOtra{extension}"
+            origen = activas / f"a2Prenomina{extension}"
             if origen.exists():
-                shutil.copy(origen, destino)
+                shutil.copy(origen, activas / f"a2Prenomina_Otra{extension}")
 
-        conn = conectar(self.carpeta_temporal, "a2DATA")
+        conn = conectar(str(activas), "a2DATA")
         try:
             cur = conn.cursor()
-            cur.execute("DELETE FROM a2PrenominaOtra")
+            cur.execute('DELETE FROM "a2Prenomina_Otra"')
             conn.commit()
             cur.execute("SELECT COUNT(*) FROM a2Prenomina")
             self.assertGreater(cur.fetchone()[0], 0)
         finally:
             conn.close()
 
-        sistema_nomina, _, plantilla = sembrar_sistemas(self.carpeta_temporal)
-        plantilla.tabla_prenomina = "a2PrenominaOtra"
+        plantilla.tabla_prenomina = "a2Prenomina_Otra"
         plantilla.save()
-
         respuesta = self.client.get(reverse("procesos:preliminar"), {
-            "periodo": "2026-10", "sistema_nomina": sistema_nomina.pk, "plantilla": plantilla.pk,
+            "periodo": "001", "sistema_nomina": sistema_nomina.pk, "plantilla": plantilla.pk, "sistema_contable": plantilla.sistema_contable_id,
         })
         self.assertEqual(respuesta.status_code, 200)
         resumen = respuesta.context["resumen"]
         self.assertIsNotNone(resumen)
         self.assertIn("No hay movimientos", resumen.pendientes[0])
+
+
+class PeriodoYPrenominaTests(TestCase):
+    def setUp(self):
+        self.sistema_nomina, _, self.plantilla = sembrar_sistemas()
+
+    def _get(self, **extra):
+        sistema_nomina, plantilla = self.sistema_nomina, self.plantilla
+        datos = {
+            "periodo": "001", "descripcion": "",
+            "sistema_nomina": sistema_nomina.pk, "plantilla": plantilla.pk, "sistema_contable": plantilla.sistema_contable_id,
+        }
+        datos.update(extra)
+        return self.client.get(reverse("procesos:preliminar"), datos)
+
+    def test_periodo_de_un_digito_se_completa_con_ceros(self):
+        respuesta = self._get(periodo="7")
+        self.assertEqual(respuesta.context["form"].cleaned_data["periodo"], "007")
+
+    def test_periodo_no_numerico_o_largo_o_cero_se_rechaza(self):
+        for periodo in ("ab", "1234", "2026-10", "000", "1.5"):
+            respuesta = self._get(periodo=periodo)
+            self.assertTrue(respuesta.context["form"].errors.get("periodo"), periodo)
+            self.assertIsNone(respuesta.context["resumen"], periodo)
+
+    def test_plantilla_cuya_prenomina_ya_no_esta_en_activas_se_rechaza(self):
+        self.plantilla.tabla_prenomina = "otra_tabla"
+        self.plantilla.save()
+        respuesta = self._get()
+        self.assertIn("Activas", str(respuesta.context["form"].errors.get("plantilla")))
+        self.assertIsNone(respuesta.context["resumen"])
