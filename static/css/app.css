@@ -84,6 +84,12 @@ h1, h2, h3 {
   align-items: center;
   background-color: var(--color-primary);
   padding: 0.65rem 1.25rem;
+  /* Fija la barra superior para que el riel lateral (sticky, debajo) no se mueva. */
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  min-height: 54px;
+  box-sizing: border-box;
 }
 
 .app-topbar-brand {
@@ -119,7 +125,14 @@ h1, h2, h3 {
   background-color: var(--color-sidebar-bg);
   color: #ffffff;
   transition: flex-basis 0.18s ease, width 0.18s ease;
-  overflow: hidden;
+  overflow-x: hidden;
+  /* El riel queda fijo mientras el contenido de la derecha crece hacia abajo;
+     si el menú no cabe en pantallas bajas, se desplaza por dentro. */
+  position: sticky;
+  top: 54px; /* alto de .app-topbar */
+  align-self: flex-start;
+  height: calc(100vh - 54px);
+  overflow-y: auto;
 }
 
 .app-sidebar.is-collapsed {
