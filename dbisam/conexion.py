@@ -10,8 +10,9 @@ def conectar(carpeta: str, dsn: str = "a2DATA", autocommit: bool = True) -> pyod
     See DBISAM error #11013 "Access denied to table or backup file".
     """
     # Look up registered DSN to get its driver name
-    data_sources = pyodbc.dataSources()
-    driver = data_sources.get(dsn)
+    data_sources = {k.lower(): v for k, v in pyodbc.dataSources().items()} #pyodbc.dataSources()
+    driver = data_sources.get(dsn.lower())                                  #data_sources.get(dsn)
+    
 
     if driver is None:
         raise ValueError(f"DSN '{dsn}' no está registrado en este equipo")
