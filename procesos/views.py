@@ -2,13 +2,18 @@ from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods
 from django.views.generic import DetailView, ListView
 
 from cuentas.catalogo import listar_cuentas
 from dbisam.conexion import conectar
 from nomina.calculo import calcular_resumen, validar_porcentajes_distribucion
 from nomina.escritura import grabar_asiento
-from nomina.prenominas import PrenominasError, TrasladoNoPosible, carpeta_activas, planificar_traslado, revertir, trasladar
+from nomina.prenominas import (
+    PrenominasError, ReemplazoRequerido, carpeta_activas, finalizar_traslado,
+    planificar_traslado, revertir, trasladar,
+)
 from nomina.lectura import leer_conceptos, leer_distribucion, leer_prenomina
 from nomina.resumen import construir_resumen
 from procesos.excel import generar_excel
@@ -83,9 +88,19 @@ def _calcular_desde_formulario(form):
     )
 
 
+def _planificar_desde_formulario(form, *, reemplazar=False):
+    plantilla = form.cleaned_data["plantilla"]
+    return planificar_traslado(
+        plantilla.sistema_nomina.ruta_carpeta_prenominas, plantilla.tabla_prenomina,
+        plantilla.codigo, form.cleaned_data["periodo"], reemplazar=reemplazar,
+    )
+
+
 def preliminar(request):
     resumen = None
     errores_distribucion = []
+    tabla_a_reemplazar = None
+    error_archivo = False
 
     if request.method == "POST":
         form = PreliminarForm(request.POST)
@@ -94,15 +109,27 @@ def preliminar(request):
 
     if form.is_bound and form.is_valid():
         resumen, errores_distribucion = _calcular_desde_formulario(form)
+        try:
+            _planificar_desde_formulario(form)
+        except ReemplazoRequerido as error:
+            tabla_a_reemplazar = error.tabla_destino
+        except (PrenominasError, OSError) as error:
+            form.add_error(None, str(error))
+            error_archivo = True
 
     return render(request, "procesos/preliminar.html", {
         "form": form,
         "resumen": resumen,
         "errores_distribucion": errores_distribucion,
+        "tabla_a_reemplazar": tabla_a_reemplazar,
+        "error_archivo": error_archivo,
     })
 
 
 def grabar(request):
+    if request.method == "POST" and request.POST.get("accion") == "descartar":
+        return redirect("procesos:preliminar")
+
     form = GrabarForm(request.POST or None)
     if request.method != "POST" or not form.is_valid():
         return render(request, "procesos/preliminar.html", {"form": form, "resumen": None, "errores_distribucion": []})
@@ -111,7 +138,6 @@ def grabar(request):
     periodo = form.cleaned_data["periodo"]
     numero = form.cleaned_data["numero"]
     fecha = form.cleaned_data["fecha"]
-    tabla = plantilla.tabla_prenomina
     descripcion = form.cleaned_data["descripcion"]
 
     resumen, errores_distribucion = _calcular_desde_formulario(form)
@@ -157,11 +183,17 @@ def grabar(request):
     # se devuelve a Activas. El archivo no se puede mover con el asiento ya
     # escrito sin arriesgar un asiento grabado cuya prenómina sigue "activa".
     try:
-        plan = planificar_traslado(
-            plantilla.sistema_nomina.ruta_carpeta_prenominas, tabla, plantilla.codigo, periodo,
+        plan = _planificar_desde_formulario(
+            form,
+            reemplazar=request.POST.get("accion") == "reemplazar",
         )
         trasladar(plan)
-    except (TrasladoNoPosible, PrenominasError) as error:
+    except ReemplazoRequerido as error:
+        conn.close()
+        return render(request, "procesos/confirmar_reproceso.html", {
+            "form": form, "tabla_destino": error.tabla_destino,
+        })
+    except (PrenominasError, OSError) as error:
         conn.close()
         form.add_error(None, str(error))
         return reenviar_al_preliminar()
@@ -172,11 +204,12 @@ def grabar(request):
     try:
         numero_grabado = grabar_asiento(conn, numero, texto, resumen.lineas, fecha)
     except Exception:
-        conn.rollback()
         revertir(plan)
         raise
     finally:
         conn.close()
+
+    finalizar_traslado(plan)
 
     with transaction.atomic():
         corrida = CorridaNomina.objects.create(
@@ -215,7 +248,7 @@ def exportar_preliminar_excel(request):
 
 
 def exportar_historial_excel(request, pk):
-    corrida = get_object_or_404(CorridaNomina, pk=pk)
+    corrida = get_object_or_404(CorridaNomina, pk=pk, fecha_eliminado_historial__isnull=True)
     contenido = generar_excel([
         {
             "concepto": d.concepto_descripcion, "centro_costo": d.tipo_centro_costo,
@@ -228,23 +261,36 @@ def exportar_historial_excel(request, pk):
     return respuesta
 
 
+@require_http_methods(["GET", "POST"])
+def eliminar_del_historial(request, pk):
+    corridas = CorridaNomina.objects.filter(fecha_eliminado_historial__isnull=True)
+    if request.method == "POST":
+        corridas.filter(pk=pk).update(fecha_eliminado_historial=timezone.now())
+        return redirect("procesos:historial")
+
+    corrida = get_object_or_404(
+        corridas.select_related("plantilla__sistema_nomina", "plantilla__sistema_contable"), pk=pk,
+    )
+    return render(request, "procesos/historial_confirmar_eliminacion.html", {"corrida": corrida})
+
+
 class HistorialListView(ListView):
     model = CorridaNomina
     template_name = "procesos/historial_list.html"
     context_object_name = "corridas"
 
     def get_queryset(self):
-        # Orden necesario para que los dos `{% regroup %}` anidados del
-        # template (por sistema de nómina, luego por plantilla) agrupen bien
-        # -- regroup asume que las filas del mismo grupo ya están
-        # consecutivas, no ordena por su cuenta. Dentro de cada plantilla, la
-        # corrida más reciente primero.
-        return CorridaNomina.objects.select_related(
+        # regroup requiere que las corridas de cada nómina, sistema contable
+        # y plantilla sean consecutivas.
+        return CorridaNomina.objects.filter(fecha_eliminado_historial__isnull=True).select_related(
             "plantilla", "plantilla__sistema_nomina", "plantilla__sistema_contable"
-        ).order_by("plantilla__sistema_nomina_id", "plantilla_id", "-fecha_grabado")
+        ).order_by(
+            "plantilla__sistema_nomina_id", "plantilla__sistema_contable__codigo",
+            "plantilla_id", "-fecha_grabado",
+        )
 
 
 class HistorialDetalleView(DetailView):
-    model = CorridaNomina
+    queryset = CorridaNomina.objects.filter(fecha_eliminado_historial__isnull=True)
     template_name = "procesos/historial_detalle.html"
     context_object_name = "corrida"

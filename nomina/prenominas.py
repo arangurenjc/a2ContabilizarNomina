@@ -7,11 +7,13 @@ Una tabla DBISAM son varios archivos con el mismo nombre base (.dat, .idx,
 Sin Django ni base de datos: solo sistema de archivos.
 """
 import os
+import logging
 from dataclasses import dataclass
 
 from nomina.lectura import PATRON_TABLA_VALIDA
 
 CARACTERES_INVALIDOS_ARCHIVO = set('<>:"/\\|?*')
+logger = logging.getLogger(__name__)
 
 
 class PrenominasError(Exception):
@@ -24,6 +26,12 @@ class CarpetaPrenominasError(PrenominasError):
 
 class TrasladoNoPosible(PrenominasError):
     pass
+
+
+class ReemplazoRequerido(TrasladoNoPosible):
+    def __init__(self, tabla_destino):
+        self.tabla_destino = tabla_destino
+        super().__init__(f"Ya existe la prenómina {tabla_destino} en Procesadas.")
 
 
 def _subcarpeta(ruta_prenominas: str, nombre: str) -> str:
@@ -75,13 +83,20 @@ class PlanTraslado:
     tabla_origen: str
     tabla_destino: str
     movimientos: tuple
+    carpeta_respaldo: str
+    respaldos: tuple
 
 
 def _archivos_de_tabla(carpeta: str, tabla: str) -> list[str]:
-    return [a for a in os.listdir(carpeta) if os.path.splitext(a)[0].lower() == tabla.lower()]
+    return [
+        a for a in os.listdir(carpeta)
+        if os.path.splitext(a)[0].lower() == tabla.lower() and os.path.isfile(os.path.join(carpeta, a))
+    ]
 
 
-def planificar_traslado(ruta_prenominas: str, tabla: str, codigo_plantilla: str, periodo: str) -> PlanTraslado:
+def planificar_traslado(
+    ruta_prenominas: str, tabla: str, codigo_plantilla: str, periodo: str, *, reemplazar=False,
+) -> PlanTraslado:
     """Verifica que el traslado es posible, sin mover nada."""
     activas = carpeta_activas(ruta_prenominas)
     procesadas = carpeta_procesadas(ruta_prenominas)
@@ -90,17 +105,18 @@ def planificar_traslado(ruta_prenominas: str, tabla: str, codigo_plantilla: str,
     origen = _archivos_de_tabla(activas, tabla)
     if not any(a.lower().endswith(".dat") for a in origen):
         raise TrasladoNoPosible(f"La prenómina {tabla} ya no está en la carpeta Activas.")
-    if _archivos_de_tabla(procesadas, destino):
-        raise TrasladoNoPosible(
-            f"Ya existe una prenómina procesada con el nombre {destino} en la carpeta Procesadas "
-            "(la plantilla ya se contabilizó para ese periodo)."
-        )
+    anteriores = _archivos_de_tabla(procesadas, destino)
+    if anteriores and not reemplazar:
+        raise ReemplazoRequerido(destino)
+    carpeta_respaldo = os.path.join(procesadas, f".{destino.lower()}.en-proceso")
     return PlanTraslado(
         tabla, destino,
         tuple(
             (os.path.join(activas, a), os.path.join(procesadas, destino + os.path.splitext(a)[1]))
             for a in sorted(origen)
         ),
+        carpeta_respaldo,
+        tuple((os.path.join(procesadas, a), os.path.join(carpeta_respaldo, a)) for a in anteriores),
     )
 
 
@@ -109,7 +125,9 @@ def _devolver(movimientos) -> list[str]:
     sin_regresar = []
     for origen, destino in reversed(list(movimientos)):
         try:
-            if os.path.exists(destino) and not os.path.exists(origen):
+            if os.path.lexists(origen):
+                sin_regresar.append(destino)
+            else:
                 os.rename(destino, origen)
         except OSError:
             sin_regresar.append(destino)
@@ -117,13 +135,28 @@ def _devolver(movimientos) -> list[str]:
 
 
 def trasladar(plan: PlanTraslado) -> None:
+    try:
+        os.mkdir(plan.carpeta_respaldo)
+    except OSError as error:
+        raise TrasladoNoPosible(f"No se pudo reservar {plan.tabla_destino} en Procesadas: {error}") from error
     hechos = []
     try:
-        for origen, destino in plan.movimientos:
+        actuales = set(_archivos_de_tabla(os.path.dirname(plan.carpeta_respaldo), plan.tabla_destino))
+        esperados = {os.path.basename(origen) for origen, _ in plan.respaldos}
+        if actuales != esperados:
+            raise ReemplazoRequerido(plan.tabla_destino)
+        for origen, destino in (*plan.respaldos, *plan.movimientos):
+            if os.path.lexists(destino):
+                raise FileExistsError(destino)
             os.rename(origen, destino)
             hechos.append((origen, destino))
+    except ReemplazoRequerido:
+        os.rmdir(plan.carpeta_respaldo)
+        raise
     except OSError as error:
         sin_regresar = _devolver(hechos)
+        if not sin_regresar:
+            os.rmdir(plan.carpeta_respaldo)
         mensaje = (
             f"No se pudo mover la prenómina {plan.tabla_origen} a Procesadas ({error}). "
             "Verifique que no esté abierta en a2."
@@ -134,8 +167,19 @@ def trasladar(plan: PlanTraslado) -> None:
 
 
 def revertir(plan: PlanTraslado) -> None:
-    sin_regresar = _devolver(plan.movimientos)
+    sin_regresar = _devolver((*plan.respaldos, *plan.movimientos))
     if sin_regresar:
         raise TrasladoNoPosible(
-            "No se pudo devolver la prenómina a Activas. Muévala a mano desde Procesadas: " + ", ".join(sin_regresar)
+            "No se pudo restaurar la prenómina por completo: " + ", ".join(sin_regresar)
         )
+    os.rmdir(plan.carpeta_respaldo)
+
+
+def finalizar_traslado(plan: PlanTraslado) -> None:
+    """Descarta el respaldo una vez confirmado el asiento en contabilidad."""
+    try:
+        for _, respaldo in plan.respaldos:
+            os.unlink(respaldo)
+        os.rmdir(plan.carpeta_respaldo)
+    except OSError:
+        logger.exception("No se pudo limpiar el respaldo en %s", plan.carpeta_respaldo)

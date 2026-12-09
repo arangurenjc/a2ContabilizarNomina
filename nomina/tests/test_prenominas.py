@@ -10,6 +10,7 @@ from nomina.prenominas import (
     TrasladoNoPosible,
     carpeta_activas,
     carpeta_procesadas,
+    finalizar_traslado,
     listar_tablas_activas,
     nombre_procesada,
     planificar_traslado,
@@ -127,6 +128,7 @@ class TrasladarTests(ArbolPrenominas):
         self.crear(self.activas, "t1.dat", "t1.idx", "queda.dat")
         plan = planificar_traslado(str(self.base), "t1", "EMP-USD", "002")
         trasladar(plan)
+        finalizar_traslado(plan)
         self.assertEqual(sorted(os.listdir(self.activas)), ["queda.dat"])
         self.assertEqual(sorted(os.listdir(self.procesadas)), ["EMP-USD_002.dat", "EMP-USD_002.idx"])
 

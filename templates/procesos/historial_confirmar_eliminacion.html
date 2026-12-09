@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1 class="h3 mb-3">Eliminar comprobante del historial</h1>
+<div class="alert alert-warning border-warning">
+  <p>
+    El comprobante <strong>{{ corrida.asiento_dbisam_id }}</strong> dejará de aparecer en el historial.
+    El asiento en contabilidad y los archivos de prenómina se conservarán.
+  </p>
+  <dl class="row mb-3">
+    <dt class="col-sm-3">Nómina</dt>
+    <dd class="col-sm-9">{{ corrida.plantilla.sistema_nomina }}</dd>
+    <dt class="col-sm-3">Sistema contable</dt>
+    <dd class="col-sm-9">{{ corrida.plantilla.sistema_contable }}</dd>
+    <dt class="col-sm-3">Periodo</dt>
+    <dd class="col-sm-9">{{ corrida.periodo }}</dd>
+  </dl>
+  <form method="post" class="d-flex flex-wrap gap-2">
+    {% csrf_token %}
+    <a href="{% url 'procesos:historial_detalle' corrida.pk %}" class="btn btn-outline-dark">Cancelar</a>
+    <button type="submit" class="btn btn-danger">Eliminar del historial</button>
+  </form>
+</div>
+{% endblock %}

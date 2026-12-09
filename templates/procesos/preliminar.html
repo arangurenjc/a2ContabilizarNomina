@@ -59,6 +59,17 @@
 {% endif %}
 
 {% if resumen %}
+  {% if tabla_a_reemplazar %}
+    <div class="alert alert-warning border-warning no-imprimir" role="alert">
+      <h2 class="h5">Advertencia: esta nómina ya fue procesada</h2>
+      <p class="mb-2">
+        Ya existe <strong>{{ tabla_a_reemplazar }}</strong> en <strong>Procesadas</strong>.
+        Si confirmas el reproceso, la prenómina activa reemplazará la archivada y se grabará un
+        nuevo comprobante. El asiento anterior seguirá en contabilidad.
+      </p>
+      <a class="btn btn-sm btn-outline-dark" href="{% url 'procesos:preliminar' %}">Descartar reproceso</a>
+    </div>
+  {% endif %}
   {% comment %}
   Encabezado que solo aparece en el papel (ver @media print en app.css): en
   pantalla esta información ya está en el formulario de filtros de arriba,
@@ -178,7 +189,7 @@
   también `resumen.lineas` de forma explícita: es una comprobación barata y acá
   se está grabando dinero.
   {% endcomment %}
-  {% if not resumen.pendientes and not errores_distribucion and resumen.lineas %}
+  {% if not error_archivo and not resumen.pendientes and not errores_distribucion and resumen.lineas %}
     <div class="panel mt-4 no-imprimir" style="max-width: 460px;">
       <h2 class="h5 mb-3">Grabar asiento</h2>
       <form method="post" action="{% url 'procesos:grabar' %}">
@@ -210,7 +221,11 @@
           <label for="id_fecha_grabar" class="form-label">Fecha del comprobante</label>
           <input type="date" id="id_fecha_grabar" name="fecha" value="{% now 'Y-m-d' %}" required class="w-100">
         </div>
-        <button type="submit" class="btn btn-primary">Grabar asiento</button>
+        {% if tabla_a_reemplazar %}
+          <button type="submit" class="btn btn-warning border-dark">Revisar reproceso</button>
+        {% else %}
+          <button type="submit" class="btn btn-primary">Grabar asiento</button>
+        {% endif %}
       </form>
     </div>
   {% endif %}

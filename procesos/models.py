@@ -5,6 +5,7 @@ class CorridaNomina(models.Model):
     periodo = models.CharField(max_length=20)
     plantilla = models.ForeignKey("cuentas.PlantillaContable", on_delete=models.PROTECT, related_name="corridas")
     fecha_grabado = models.DateTimeField(auto_now_add=True)
+    fecha_eliminado_historial = models.DateTimeField(null=True, blank=True)
     asiento_dbisam_id = models.CharField(max_length=30)
     descripcion = models.CharField(max_length=100, blank=True)
     # Nombre con el que quedó la prenómina en PRENOMINAS\Procesadas (CODIGO_PERIODO).

@@ -2,39 +2,48 @@
 {% block content %}
 <h1 class="h3 mb-3">Historial</h1>
 
-{% comment %}
-Agrupado por sistema de nómina y, dentro de cada uno, por plantilla contable
--- así se ve de un vistazo qué nóminas/plantillas se han procesado, en vez
-de una lista plana donde hay que leer cada fila para saber de dónde vino.
-{% endcomment %}
 {% regroup corridas by plantilla.sistema_nomina as grupos_sistema_nomina %}
 {% for grupo_nomina in grupos_sistema_nomina %}
-  <div class="panel mb-3">
-    <h2 class="h5 mb-3">{{ grupo_nomina.grouper }}</h2>
-    {% regroup grupo_nomina.list by plantilla as grupos_plantilla %}
-    {% for grupo_plantilla in grupos_plantilla %}
-      <h3 class="h6 text-body-secondary mb-2">
-        {{ grupo_plantilla.grouper.codigo }} — {{ grupo_plantilla.grouper.descripcion }}
-        <span class="mono">({{ grupo_plantilla.grouper.sistema_contable }})</span>
-      </h3>
-      <div class="table-responsive mb-3">
-        <table class="table-ledger mb-0">
-          <thead>
-            <tr><th>Periodo</th><th>Fecha</th><th>Asiento</th></tr>
-          </thead>
-          <tbody>
-            {% for corrida in grupo_plantilla.list %}
-            <tr>
-              <td><a href="{% url 'procesos:historial_detalle' corrida.pk %}">{{ corrida.periodo }}</a></td>
-              <td>{{ corrida.fecha_grabado }}</td>
-              <td class="mono">{{ corrida.asiento_dbisam_id }}</td>
-            </tr>
+  <details class="panel p-0 mb-3">
+    <summary class="px-3 py-3 fw-semibold">{{ grupo_nomina.grouper }}</summary>
+    <div class="px-3 pb-3 d-grid gap-2">
+      {% regroup grupo_nomina.list by plantilla.sistema_contable as grupos_contables %}
+      {% for grupo_contable in grupos_contables %}
+        <details class="border rounded">
+          <summary class="px-3 py-2">
+            <strong>{{ grupo_contable.grouper.codigo }}</strong>
+            {% if grupo_contable.grouper.nombre != grupo_contable.grouper.codigo %}
+              <span class="text-body-secondary"> — {{ grupo_contable.grouper.nombre }}</span>
+            {% endif %}
+          </summary>
+          <div class="px-3 pb-3">
+            {% regroup grupo_contable.list by plantilla as grupos_plantilla %}
+            {% for grupo_plantilla in grupos_plantilla %}
+              <h2 class="h6 mt-2 mb-2">
+                {{ grupo_plantilla.grouper.codigo }}{% if grupo_plantilla.grouper.descripcion %} — {{ grupo_plantilla.grouper.descripcion }}{% endif %}
+              </h2>
+              <div class="table-responsive">
+                <table class="table-ledger mb-0">
+                  <thead>
+                    <tr><th>Periodo</th><th>Fecha</th><th>Asiento</th></tr>
+                  </thead>
+                  <tbody>
+                    {% for corrida in grupo_plantilla.list %}
+                      <tr>
+                        <td><a href="{% url 'procesos:historial_detalle' corrida.pk %}">{{ corrida.periodo }}</a></td>
+                        <td>{{ corrida.fecha_grabado }}</td>
+                        <td class="mono">{{ corrida.asiento_dbisam_id }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
             {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    {% endfor %}
-  </div>
+          </div>
+        </details>
+      {% endfor %}
+    </div>
+  </details>
 {% empty %}
   <p class="vacio">No hay corridas grabadas todavía.</p>
 {% endfor %}

@@ -2,13 +2,14 @@ import atexit
 import shutil
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.urls import reverse
 
 from configuracion.models import SistemaContable, SistemaNomina
 from cuentas.models import MapeoCuenta, PlantillaContable
-from procesos.models import CorridaNomina
+from procesos.models import CorridaNomina, CorridaNominaDetalle
 
 DATA_DIR = str(Path(__file__).resolve().parents[1] / "DATA")
 
@@ -216,6 +217,36 @@ class PreliminarViewTests(TestCase):
 
 
 class HistorialViewTests(TestCase):
+    def test_eliminar_del_historial_preserva_el_comprobante_y_sus_movimientos(self):
+        _, _, plantilla = sembrar_sistemas()
+        corrida = CorridaNomina.objects.create(
+            periodo="001", plantilla=plantilla, asiento_dbisam_id="PRUEBA-001",
+        )
+        detalle = CorridaNominaDetalle.objects.create(
+            corrida=corrida, concepto_descripcion="Prueba", cuenta_contable_codigo="123",
+            tipo_centro_costo="ADM", monto_debito="15.25",
+        )
+        detalle_url = reverse("procesos:historial_detalle", args=[corrida.pk])
+        eliminar_url = reverse("procesos:historial_eliminar", args=[corrida.pk])
+        listado_url = reverse("procesos:historial")
+
+        self.assertContains(self.client.get(detalle_url), eliminar_url)
+        self.assertContains(self.client.get(eliminar_url), "PRUEBA-001")
+        corrida.refresh_from_db()
+        self.assertIsNone(corrida.fecha_eliminado_historial)
+
+        self.assertRedirects(self.client.post(eliminar_url), listado_url)
+        corrida.refresh_from_db()
+        fecha_eliminacion = corrida.fecha_eliminado_historial
+        self.assertIsNotNone(fecha_eliminacion)
+        self.assertEqual(corrida.detalles.get().pk, detalle.pk)
+        self.assertNotContains(self.client.get(listado_url), "PRUEBA-001")
+        self.assertEqual(self.client.get(detalle_url).status_code, 404)
+        self.assertEqual(self.client.get(reverse("procesos:historial_excel", args=[corrida.pk])).status_code, 404)
+        self.assertRedirects(self.client.post(eliminar_url), listado_url)
+        corrida.refresh_from_db()
+        self.assertEqual(corrida.fecha_eliminado_historial, fecha_eliminacion)
+
     def test_historial_lista_corridas(self):
         _, _, plantilla = sembrar_sistemas()
         corrida = CorridaNomina.objects.create(periodo="001", plantilla=plantilla, asiento_dbisam_id="5")
@@ -225,11 +256,7 @@ class HistorialViewTests(TestCase):
         respuesta_detalle = self.client.get(reverse("procesos:historial_detalle", args=[corrida.pk]))
         self.assertEqual(respuesta_detalle.status_code, 200)
 
-    def test_historial_agrupa_por_sistema_de_nomina_y_plantilla(self):
-        """
-        El historial debe permitir ver de un vistazo qué plantillas/nóminas se
-        procesaron, no solo una lista plana de corridas sueltas.
-        """
+    def test_historial_agrupa_por_nomina_moneda_y_plantilla_en_secciones_cerradas(self):
         sistema_nomina_1, sistema_contable, plantilla_1 = sembrar_sistemas()
         sistema_nomina_2 = SistemaNomina.objects.create(
             codigo="GERENCIA", nombre="Gerencia", ruta_carpeta_trabajo=DATA_DIR, dsn_odbc="a2DATA",
@@ -238,8 +265,17 @@ class HistorialViewTests(TestCase):
             sistema_contable=sistema_contable, sistema_nomina=sistema_nomina_2,
             tabla_prenomina="a2Prenomina", codigo="P2",
         )
+        sistema_ves = SistemaContable.objects.create(
+            codigo="VES", nombre="Contabilidad Sistema B",
+            ruta_carpeta_trabajo=DATA_DIR, ruta_carpeta_exportacion=DATA_DIR,
+        )
+        plantilla_ves = PlantillaContable.objects.create(
+            sistema_nomina=sistema_nomina_1, sistema_contable=sistema_ves,
+            tabla_prenomina="a2Prenomina", codigo="P-VES",
+        )
         CorridaNomina.objects.create(periodo="001", plantilla=plantilla_1, asiento_dbisam_id="A1")
         CorridaNomina.objects.create(periodo="002", plantilla=plantilla_2, asiento_dbisam_id="A2")
+        CorridaNomina.objects.create(periodo="003", plantilla=plantilla_ves, asiento_dbisam_id="A3")
 
         respuesta = self.client.get(reverse("procesos:historial"))
         contenido = respuesta.content.decode("utf-8")
@@ -249,6 +285,13 @@ class HistorialViewTests(TestCase):
         self.assertIn(plantilla_2.codigo, contenido)
         self.assertIn("A1", contenido)
         self.assertIn("A2", contenido)
+        self.assertContains(respuesta, '<details class="panel p-0 mb-3">', count=2)
+        self.assertContains(respuesta, '<details class="border rounded">', count=3)
+        self.assertContains(respuesta, "<strong>USD</strong>", count=2)
+        self.assertContains(respuesta, "<strong>VES</strong>", count=1)
+        self.assertLess(contenido.index(">A1<"), contenido.index("<strong>VES</strong>"))
+        self.assertLess(contenido.index("<strong>VES</strong>"), contenido.index(">A3<"))
+        self.assertLess(contenido.index(">A3<"), contenido.index(">A2<"))
 
 
 class GrabarViewTests(TestCase):
@@ -398,11 +441,21 @@ class GrabarViewTests(TestCase):
         (base / "Procesadas" / "P1_001.dat").write_bytes(b"x")
         datos = self._datos_post(plantilla, resumen, "TEST901")
         datos["descripcion"] = ""
+        preliminar = self.client.get(reverse("procesos:preliminar"), datos)
+        self.assertContains(preliminar, "Advertencia: esta nómina ya fue procesada")
+        self.assertContains(preliminar, "P1_001")
+        self.assertContains(preliminar, "Revisar reproceso")
+        self.assertContains(preliminar, "Descartar reproceso")
         respuesta = self.client.post(reverse("procesos:grabar"), datos)
         self.assertEqual(respuesta.status_code, 200)
-        self.assertIn("P1_001", str(respuesta.context["form"].non_field_errors()))
+        self.assertContains(respuesta, "P1_001")
+        self.assertContains(respuesta, "Continuar y sobrescribir")
+        self.assertContains(respuesta, "Descartar reproceso")
+        descartado = self.client.post(reverse("procesos:grabar"), {**datos, "accion": "descartar"})
+        self.assertRedirects(descartado, reverse("procesos:preliminar"))
         self.assertEqual(CorridaNomina.objects.count(), 0)
         self.assertTrue((base / "Activas" / "a2Prenomina.dat").exists())
+        self.assertEqual((base / "Procesadas" / "P1_001.dat").read_bytes(), b"x")
         conn = conectar(self.carpeta_temporal, "a2DATA")
         try:
             cur = conn.cursor()
@@ -410,6 +463,52 @@ class GrabarViewTests(TestCase):
             self.assertEqual(cur.fetchone()[0], 0)
         finally:
             conn.close()
+
+    def test_confirmar_reproceso_reemplaza_la_tabla_y_graba_el_asiento(self):
+        from dbisam.conexion import conectar
+
+        plantilla, resumen = self._sembrar_corrida_grabable()
+        base = Path(plantilla.sistema_nomina.ruta_carpeta_prenominas)
+        anterior = base / "Procesadas" / "P1_001.dat"
+        anterior.write_bytes(b"anterior")
+        sobrante = anterior.with_suffix(".obsoleto")
+        sobrante.write_bytes(b"anterior")
+        nueva = (base / "Activas" / "a2Prenomina.dat").read_bytes()
+        datos = self._datos_post(plantilla, resumen, "TEST902", accion="reemplazar")
+
+        respuesta = self.client.post(reverse("procesos:grabar"), datos)
+
+        self.assertRedirects(respuesta, reverse("procesos:preliminar"))
+        self.assertEqual(anterior.read_bytes(), nueva)
+        self.assertFalse(sobrante.exists())
+        self.assertFalse((base / "Procesadas" / ".p1_001.en-proceso").exists())
+        self.assertEqual(CorridaNomina.objects.get().tabla_procesada, "P1_001")
+        conn = conectar(self.carpeta_temporal, "a2DATA")
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT COUNT(*) FROM a2ContabDiario WHERE NUMERO = ?", "TEST902")
+            self.assertEqual(cur.fetchone()[0], 1)
+            cur.execute("SELECT COUNT(*) FROM a2ContabDiarioMov WHERE NUMERO = ?", "TEST902")
+            self.assertEqual(cur.fetchone()[0], len(resumen.lineas))
+        finally:
+            conn.close()
+
+    def test_reproceso_fallido_restaura_las_dos_prenominas(self):
+        plantilla, resumen = self._sembrar_corrida_grabable()
+        base = Path(plantilla.sistema_nomina.ruta_carpeta_prenominas)
+        anterior = base / "Procesadas" / "P1_001.dat"
+        anterior.write_bytes(b"anterior")
+        activa = base / "Activas" / "a2Prenomina.dat"
+        nueva = activa.read_bytes()
+        datos = self._datos_post(plantilla, resumen, "TEST903", accion="reemplazar")
+
+        with patch("procesos.views.grabar_asiento", side_effect=RuntimeError("falló la grabación")):
+            with self.assertRaisesMessage(RuntimeError, "falló la grabación"):
+                self.client.post(reverse("procesos:grabar"), datos)
+
+        self.assertEqual(anterior.read_bytes(), b"anterior")
+        self.assertEqual(activa.read_bytes(), nueva)
+        self.assertEqual(CorridaNomina.objects.count(), 0)
 
 
 class TablaPrenominaPorPlantillaTests(TestCase):
