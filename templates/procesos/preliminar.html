@@ -29,8 +29,15 @@
         {% endfor %}
       </select>
     </div>
+    <div class="col-sm-4" id="campo-tasa-nomina" hidden
+         data-codigo-nomina="{{ form.codigo_nomina_conversion }}"
+         data-codigo-contable="{{ form.codigo_contable_conversion }}">
+      {{ form.tasa_aplicada_nomina.label_tag }}
+      {{ form.tasa_aplicada_nomina }}
+      <div class="form-text" id="ayuda-tasa-nomina">VES por USD. Ingrese un valor mayor que cero con hasta 6 decimales.</div>
+    </div>
     <div class="col-sm-2">
-      <button type="submit" class="btn btn-primary w-100">Ver preliminar</button>
+      <button type="submit" id="btn-ver-preliminar" class="btn btn-primary w-100">Ver preliminar</button>
     </div>
   </form>
 </div>
@@ -69,6 +76,9 @@
         Sistema contable: {{ form.cleaned_data.sistema_contable }} &middot;
         Sistema de nómina: {{ form.cleaned_data.sistema_nomina }} &middot;
         Plantilla contable: {{ form.cleaned_data.plantilla }} &middot;
+        {% if form.cleaned_data.tasa_aplicada_nomina %}
+        Tasa aplicada Nómina: {{ form.cleaned_data.tasa_aplicada_nomina }} VES/USD &middot;
+        {% endif %}
         Impreso: {% now "d/m/Y H:i" %}
       </p>
     </div>
@@ -78,6 +88,9 @@
     <div>
       {% if resumen.cuadra %}
         <span class="badge-cuadra">Asiento balanceado</span>
+      {% endif %}
+      {% if form.cleaned_data.tasa_aplicada_nomina %}
+        <span class="small text-body-secondary no-imprimir">Importes en VES · {{ form.cleaned_data.tasa_aplicada_nomina }} VES/USD</span>
       {% endif %}
     </div>
     <div class="d-flex gap-2 no-imprimir">
@@ -183,6 +196,9 @@
         miles o coma decimal, que romperían el parseo del FloatField.
         {% endcomment %}
         {% localize off %}
+        {% if form.cleaned_data.tasa_aplicada_nomina %}
+        <input type="hidden" name="tasa_aplicada_nomina" value="{{ form.cleaned_data.tasa_aplicada_nomina }}">
+        {% endif %}
         <input type="hidden" name="total_debito_previsualizado" value="{{ resumen.total_debito }}">
         <input type="hidden" name="total_credito_previsualizado" value="{{ resumen.total_credito }}">
         {% endlocalize %}

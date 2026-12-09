@@ -21,7 +21,7 @@ from procesos.models import CorridaNomina, CorridaNominaDetalle
 TOLERANCIA_TOTALES = 0.01
 
 
-def calcular_resumen_corrida(plantilla, tabla_prenomina):
+def calcular_resumen_corrida(plantilla, tabla_prenomina, tasa_aplicada_nomina=None):
     sistema_nomina = plantilla.sistema_nomina
     conn = conectar(sistema_nomina.ruta_carpeta_trabajo, sistema_nomina.dsn_odbc)
     try:
@@ -41,7 +41,10 @@ def calcular_resumen_corrida(plantilla, tabla_prenomina):
     conceptos_provision = set(
         plantilla.mapeos.filter(activo=True).values_list("concepto_codigo", flat=True)
     )
-    lineas_calculo = calcular_resumen(conceptos, prenomina, distribucion, conceptos_provision)
+    lineas_calculo = calcular_resumen(
+        conceptos, prenomina, distribucion, conceptos_provision,
+        tasa_aplicada_nomina=tasa_aplicada_nomina,
+    )
     resumen = construir_resumen(lineas_calculo, plantilla)
 
     if not resumen.pendientes:
@@ -73,6 +76,13 @@ def _validar_cuentas_contra_catalogo(resumen, sistema_contable):
         resumen.pendientes.append(f"La cuenta {codigo} ya no existe en el catálogo contable")
 
 
+def _calcular_desde_formulario(form):
+    plantilla = form.cleaned_data["plantilla"]
+    return calcular_resumen_corrida(
+        plantilla, plantilla.tabla_prenomina, form.cleaned_data.get("tasa_aplicada_nomina"),
+    )
+
+
 def preliminar(request):
     resumen = None
     errores_distribucion = []
@@ -83,9 +93,7 @@ def preliminar(request):
         form = PreliminarForm(request.GET or None)
 
     if form.is_bound and form.is_valid():
-        resumen, errores_distribucion = calcular_resumen_corrida(
-            form.cleaned_data["plantilla"], form.cleaned_data["plantilla"].tabla_prenomina,
-        )
+        resumen, errores_distribucion = _calcular_desde_formulario(form)
 
     return render(request, "procesos/preliminar.html", {
         "form": form,
@@ -106,7 +114,7 @@ def grabar(request):
     tabla = plantilla.tabla_prenomina
     descripcion = form.cleaned_data["descripcion"]
 
-    resumen, errores_distribucion = calcular_resumen_corrida(plantilla, tabla)
+    resumen, errores_distribucion = _calcular_desde_formulario(form)
 
     def reenviar_al_preliminar():
         return render(request, "procesos/preliminar.html", {
@@ -193,7 +201,7 @@ def exportar_preliminar_excel(request):
     if not form.is_valid():
         return redirect(reverse("procesos:preliminar"))
 
-    resumen, _ = calcular_resumen_corrida(form.cleaned_data["plantilla"], form.cleaned_data["plantilla"].tabla_prenomina)
+    resumen, _ = _calcular_desde_formulario(form)
     contenido = generar_excel([
         {
             "concepto": l.concepto_descripcion, "centro_costo": l.tipo_centro_costo,

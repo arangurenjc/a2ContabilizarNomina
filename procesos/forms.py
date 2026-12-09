@@ -1,3 +1,6 @@
+from decimal import Decimal
+import re
+
 from django import forms
 
 from configuracion.models import SistemaContable, SistemaNomina
@@ -5,14 +8,32 @@ from cuentas.models import PlantillaContable
 from nomina.prenominas import listar_tablas_activas
 
 
+class SelectorSistema(forms.Select):
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        opcion = super().create_option(name, value, label, selected, index, subindex, attrs)
+        if value:
+            opcion["attrs"]["data-codigo"] = value.instance.codigo
+        return opcion
+
+
 class PreliminarForm(forms.Form):
+    codigo_nomina_conversion = "NOMINA001"
+    codigo_contable_conversion = "VES"
     periodo = forms.RegexField(
         regex=r"^\d{1,3}$", max_length=3, error_messages={"invalid": "Use solo números, hasta 3 dígitos (001 a 999)."},
     )
     descripcion = forms.CharField(label="Descripción", max_length=60, required=False)
-    sistema_contable = forms.ModelChoiceField(queryset=SistemaContable.objects.filter(activo=True))
-    sistema_nomina = forms.ModelChoiceField(queryset=SistemaNomina.objects.filter(activo=True))
+    sistema_contable = forms.ModelChoiceField(
+        queryset=SistemaContable.objects.filter(activo=True), widget=SelectorSistema,
+    )
+    sistema_nomina = forms.ModelChoiceField(
+        queryset=SistemaNomina.objects.filter(activo=True), widget=SelectorSistema,
+    )
     plantilla = forms.ModelChoiceField(queryset=PlantillaContable.objects.filter(activo=True))
+    tasa_aplicada_nomina = forms.CharField(
+        label="Tasa aplicada Nómina", required=False,
+        widget=forms.TextInput(attrs={"inputmode": "decimal", "aria-describedby": "ayuda-tasa-nomina"}),
+    )
 
     def clean(self):
         # El filtrado del <select> de plantilla por sistema_nomina es solo
@@ -35,6 +56,18 @@ class PreliminarForm(forms.Form):
             raise forms.ValidationError(
                 "La plantilla elegida no pertenece al sistema contable seleccionado."
             )
+        tasa = cleaned_data.pop("tasa_aplicada_nomina", "")
+        if (
+            sistema_nomina and sistema_nomina.codigo == self.codigo_nomina_conversion
+            and sistema_contable and sistema_contable.codigo == self.codigo_contable_conversion
+        ):
+            if re.fullmatch(r"[0-9]{1,12}(?:[.,][0-9]{1,6})?", tasa) and Decimal(tasa.replace(",", ".")) > 0:
+                cleaned_data["tasa_aplicada_nomina"] = Decimal(tasa.replace(",", "."))
+            else:
+                self.add_error(
+                    "tasa_aplicada_nomina",
+                    "Ingrese una tasa mayor que cero, con hasta 12 dígitos enteros y 6 decimales.",
+                )
         periodo = cleaned_data.get("periodo")
         if periodo:
             if int(periodo) == 0:

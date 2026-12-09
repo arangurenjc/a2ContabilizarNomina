@@ -81,6 +81,37 @@ def sembrar_mapeos_reales(plantilla, carpeta, codigo_cuenta=None):
 
 
 class PreliminarViewTests(TestCase):
+    def test_tasa_de_gerencia_en_sistema_b(self):
+        nomina, contable, plantilla = sembrar_sistemas()
+        nomina.codigo = "NOMINA001"
+        nomina.save()
+        contable.codigo = "VES"
+        contable.save()
+        sembrar_mapeos_reales(plantilla, DATA_DIR)
+        url = reverse("procesos:preliminar")
+        datos = {
+            "periodo": "001", "sistema_nomina": nomina.pk,
+            "sistema_contable": contable.pk, "plantilla": plantilla.pk,
+        }
+        for tasa in ("", "0", "-1", "1e2", "2,1234567"):
+            with self.subTest(tasa=tasa):
+                respuesta = self.client.get(url, {**datos, "tasa_aplicada_nomina": tasa})
+                self.assertIn("tasa_aplicada_nomina", respuesta.context["form"].errors)
+                self.assertIsNone(respuesta.context["resumen"])
+
+        respuesta = self.client.get(url, {**datos, "tasa_aplicada_nomina": "2,123456"})
+        resumen_ves = respuesta.context["resumen"]
+        self.assertTrue(resumen_ves.cuadra)
+        self.assertAlmostEqual(resumen_ves.total_debito, resumen_ves.total_credito, places=2)
+        self.assertContains(respuesta, 'name="tasa_aplicada_nomina" value="2.123456"')
+
+        contable.codigo = "USD"
+        contable.save()
+        respuesta = self.client.get(url, {**datos, "tasa_aplicada_nomina": "2,123456"})
+        resumen_usd = respuesta.context["resumen"]
+        self.assertNotIn("tasa_aplicada_nomina", respuesta.context["form"].cleaned_data)
+        self.assertAlmostEqual(resumen_ves.total_debito, resumen_usd.total_debito * 2.123456, delta=0.5)
+
     def test_preliminar_sin_mapeos_reporta_pendientes(self):
         sistema_nomina, _, plantilla = sembrar_sistemas()
         respuesta = self.client.post(reverse("procesos:preliminar"), {

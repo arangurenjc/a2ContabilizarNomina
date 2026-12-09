@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from decimal import Decimal, ROUND_HALF_UP
 
 BUCKET_OPE = "OPE"
 BUCKET_ADM = "ADM"
@@ -36,6 +37,7 @@ ORDEN_BUCKET = {BUCKET_ADM: 0, BUCKET_OPE: 1, BUCKET_VTA: 2, BUCKET_CONSOLIDADO:
 def calcular_resumen(
     conceptos: list[dict], prenomina: list[dict], distribucion: list[dict],
     conceptos_provision: set[str] | frozenset[str] = frozenset(),
+    *, tasa_aplicada_nomina: Decimal | None = None,
 ) -> list[LineaResumen]:
     """
     `conceptos_provision`: códigos de concepto tipo 5 (apartados/provisiones)
@@ -84,13 +86,19 @@ def calcular_resumen(
                 continue
             acumular(fila["FPN_CONCEPTO"], concepto["FCO_DESCRIPCION"], BUCKET_CONSOLIDADO, 0.0, monto)
 
+    def importe_contable(monto):
+        if tasa_aplicada_nomina is None:
+            return round(monto, 2)
+        convertido = Decimal(str(monto)) * tasa_aplicada_nomina
+        return float(convertido.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
     lineas = [
         LineaResumen(
             concepto_codigo=clave[0],
             concepto_descripcion=valores[0],
             tipo_centro_costo=clave[1],
-            monto_debito=round(valores[1], 2),
-            monto_credito=round(valores[2], 2),
+            monto_debito=importe_contable(valores[1]),
+            monto_credito=importe_contable(valores[2]),
             es_provision=conceptos_por_codigo[clave[0]]["FCO_TIPO"] == TIPO_PROVISION,
         )
         for clave, valores in acumulado.items()

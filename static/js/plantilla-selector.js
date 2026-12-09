@@ -33,7 +33,30 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  selectContable.addEventListener("change", filtrar);
-  selectNomina.addEventListener("change", filtrar);
-  filtrar();
+  var campoTasa = document.getElementById("campo-tasa-nomina");
+  var tasa = document.getElementById("id_tasa_aplicada_nomina");
+  var boton = document.getElementById("btn-ver-preliminar");
+
+  function actualizarTasa() {
+    var aplica =
+      selectContable.selectedOptions[0]?.dataset.codigo === campoTasa.dataset.codigoContable &&
+      selectNomina.selectedOptions[0]?.dataset.codigo === campoTasa.dataset.codigoNomina;
+    campoTasa.hidden = !aplica;
+    tasa.disabled = !aplica;
+    tasa.required = aplica;
+    var valor = tasa.value.trim();
+    var valida = /^[0-9]{1,12}(?:[.,][0-9]{1,6})?$/.test(valor) && /[1-9]/.test(valor);
+    tasa.setCustomValidity(aplica && !valida ? "Ingrese una tasa válida de hasta 6 decimales." : "");
+    boton.disabled = aplica && !valida;
+  }
+
+  function actualizarFormulario() {
+    filtrar();
+    actualizarTasa();
+  }
+
+  selectContable.addEventListener("change", actualizarFormulario);
+  selectNomina.addEventListener("change", actualizarFormulario);
+  tasa.addEventListener("input", actualizarTasa);
+  actualizarFormulario();
 });
